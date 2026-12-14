@@ -1,33 +1,48 @@
-// Real-time Coupled-Room Feedback Delay Network (FDN) for high-frequency reverberation
-// of the Sudama cave (Hall + Round Room/Dome coupled through the inner granite doorway).
+// Real-time coupled-room feedback delay network (FDN) for the high-frequency reverberation
+// of the Sudama cave (hall + round room, joined by the inner doorway).
 //
-// Architecture:
-// - 16 mutually prime delay lines: 8 for Hall (~32-72 ms, mean ~50.5 ms),
-//   8 for Dome (~13-29 ms, mean ~20.3 ms; ratio matches V_hall / V_dome ≈ 2.49).
-// - Intra-room mixing: normalized 8x8 Fast Walsh-Hadamard Transform (unitary).
-// - Inter-room aperture coupling: 2x2 orthogonal rotation R(theta) across all 8 line pairs.
-//   Combined 16x16 scattering matrix is strictly orthogonal (||M||_2 = 1 => unconditionally stable)
-//   and strictly reciprocal in energy (Hall -> Dome === Dome -> Hall).
-// - Exact Sabine energy calibration: B_r = C_r = (2 * c * meanTau_r / (pi * V_r))^(1/4),
-//   matching the modal sum c / (8 * pi * V * d) at the crossover frequency with 0 dB shelf jump.
-// - Per-line 3-band damping (broadband + 1st-order low-shelf + 1st-order high-shelf) fitted to
-//   measured Chebyshev/Chevalier rt_hall & rt_dome PLUS ISO 9613-1 temperature-dependent air absorption.
-// - Physical stereo decorrelation with low-frequency M/S interaural coherence blending (~580 Hz)
-//   approximating diffuse-field sinc(2*pi*f*d/c) with 0 dB spectral coloration.
+// Layout:
+// - Input diffuser: 4 stages of 8 short delays + Hadamard mixing + sign flips. One click becomes
+//   about 4000 echoes within 0.1 s, so the reverberation is dense from the start.
+// - Early tap: the diffuser output is also heard directly, at the level of the tail. It fills the
+//   time before the first pass through the delay lines.
+// - 32 delay lines for the hall (about 30-170 ms) and 16 for the round room (about 24-137 ms).
+//   Total delay: about 3.2 s and 1.3 s. Their ratio equals the ratio of the room volumes, and the
+//   long total delay gives many resonances per Hz, so the response is even over frequency.
+// - Mixing inside each room: normalised fast Walsh-Hadamard transform (unitary).
+// - Coupling through the doorway: a 2x2 rotation between each round-room line and one hall line.
+//   The whole feedback matrix stays orthogonal, so the network is always stable.
+// - Level: input and output gains (T_total * c / (4 pi V))^(1/4) give the diffuse-field level
+//   that matches the modal part at the crossover frequency.
+// - Decay: per-line gain + low shelf + high shelf, fitted at four frequencies (crossover, 1, 4 and
+//   8 kHz) to the measured decay times of the hall and the round room, plus the change of air absorption with temperature (ISO 9613-1).
+// - Stereo: two orthogonal pickups, blended to mono at low frequencies (below about 580 Hz).
 
 const LN1000 = 6.907755278982137;
 const INV_SQRT8 = 0.35355339059327373;
 const INV_SQRT2 = 0.7071067811865475;
 const SQRT2 = 1.4142135623730951;
 
-// Mutually coprime target delay lengths [ms] scaled so mean(Hall)/mean(Dome) ≈ V_hall/V_dome
-const HALL_DELAYS_MS = [31.7, 36.1, 41.3, 46.7, 52.3, 58.7, 65.3, 72.1];
-const DOME_DELAYS_MS = [13.1, 14.9, 16.7, 18.7, 21.1, 23.3, 25.9, 28.9];
+const NH = 32;                    // hall delay lines
+const ND = 16;                    // round-room delay lines
+const NT = NH + ND;
+const HALL_RANGE_MS = [30, 170];
+const DOME_RANGE_MS = [24, 137];
+const DIFF_STAGES_MS = [8, 16, 32, 48];   // longest delay of each diffuser stage
 
-// Non-eigenvector balanced input signs & orthogonal stereo pickup signs (cL · cR = 0)
+// Input signs of the diffuser and its two orthogonal stereo pickups (8 channels)
 const SIGN_IN = new Float32Array([1,  1,  1, -1,  1, -1, -1,  1]).map((v) => v * INV_SQRT8);
 const SIGN_L  = new Float32Array([1,  1, -1, -1,  1, -1,  1, -1]).map((v) => v * INV_SQRT8);
 const SIGN_R  = new Float32Array([1, -1,  1, -1, -1,  1,  1, -1]).map((v) => v * INV_SQRT8);
+
+// Small repeatable random generator (the same network on every start)
+function makeRandom(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
 
 function isPrime(n) {
   if (n < 2) return false;
@@ -149,51 +164,112 @@ function hadamard8(src, dst) {
   dst[7] = (b3 - b7) * INV_SQRT8;
 }
 
+// Normalised fast Walsh-Hadamard transform for any power-of-two length n (src -> dst)
+function hadamardN(src, dst, n) {
+  for (let i = 0; i < n; i++) dst[i] = src[i];
+  for (let len = 1; len < n; len <<= 1) {
+    for (let i = 0; i < n; i += len << 1) {
+      for (let j = i; j < i + len; j++) {
+        const u = dst[j];
+        const v = dst[j + len];
+        dst[j] = u + v;
+        dst[j + len] = u - v;
+      }
+    }
+  }
+  const g = 1 / Math.sqrt(n);
+  for (let i = 0; i < n; i++) dst[i] *= g;
+}
+
 class CoupledFDN extends AudioWorkletProcessor {
   constructor() {
     super();
+    const rnd = makeRandom(20240611);
     const used = new Set();
-    this.lenH = new Int32Array(8);
-    this.lenD = new Int32Array(8);
-    this.bufH = new Array(8);
-    this.bufD = new Array(8);
-    this.ptrH = new Int32Array(8);
-    this.ptrD = new Int32Array(8);
 
-    let sumH = 0;
-    let sumD = 0;
-    for (let i = 0; i < 8; i++) {
-      const mH = nearestUnusedPrime((HALL_DELAYS_MS[i] * sampleRate) / 1000, used);
-      const mD = nearestUnusedPrime((DOME_DELAYS_MS[i] * sampleRate) / 1000, used);
-      this.lenH[i] = mH;
-      this.lenD[i] = mD;
-      this.bufH[i] = new Float32Array(mH);
-      this.bufD[i] = new Float32Array(mD);
-      sumH += mH;
-      sumD += mD;
+    // ---- delay lines: spread evenly over the range, with a small random shift, snapped to primes
+    const makeLines = (n, range) => {
+      const len = new Int32Array(n);
+      const buf = new Array(n);
+      let sum = 0;
+      for (let i = 0; i < n; i++) {
+        const ms = range[0] + (range[1] - range[0]) * ((i + 0.5 + 0.6 * (rnd() - 0.5)) / n);
+        len[i] = nearestUnusedPrime((ms * sampleRate) / 1000, used);
+        buf[i] = new Float32Array(len[i]);
+        sum += len[i];
+      }
+      return { len, buf, total: sum / sampleRate };
+    };
+    const hall = makeLines(NH, HALL_RANGE_MS);
+    const dome = makeLines(ND, DOME_RANGE_MS);
+    this.lenH = hall.len; this.bufH = hall.buf; this.ptrH = new Int32Array(NH);
+    this.lenD = dome.len; this.bufD = dome.buf; this.ptrD = new Int32Array(ND);
+    this.totalH = hall.total;             // total delay of the hall lines [s]
+    this.totalD = dome.total;             // total delay of the round-room lines [s]
+
+    // ---- random signs: how the 8 diffuser channels feed the lines, and the two stereo pickups
+    const signs = (n, g) => { const a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = (rnd() < 0.5 ? -g : g); return a; };
+    this.injH = signs(NH, 1 / Math.sqrt(NH / 8));   // each diffuser channel feeds NH/8 hall lines
+    this.injD = signs(ND, 1 / Math.sqrt(ND / 8));
+    const pickups = (n) => {
+      const l = signs(n, 1 / Math.sqrt(n));
+      const r = new Float32Array(l);
+      // flip half of the entries (chosen at random): the two pickups are then exactly orthogonal
+      const idx = Array.from({ length: n }, (_, i) => i);
+      for (let i = n - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const t = idx[i]; idx[i] = idx[j]; idx[j] = t; }
+      for (let i = 0; i < n / 2; i++) r[idx[i]] = -r[idx[i]];
+      return [l, r];
+    };
+    [this.pickHL, this.pickHR] = pickups(NH);
+    [this.pickDL, this.pickDR] = pickups(ND);
+
+    // ---- input diffuser: 4 stages x 8 channels
+    this.nStages = DIFF_STAGES_MS.length;
+    this.diffLen = new Int32Array(this.nStages * 8);
+    this.diffPtr = new Int32Array(this.nStages * 8);
+    this.diffBuf = new Array(this.nStages * 8);
+    this.diffSign = new Float32Array(this.nStages * 8);
+    for (let st = 0; st < this.nStages; st++) {
+      const maxLen = Math.max(8, Math.round((DIFF_STAGES_MS[st] * sampleRate) / 1000));
+      for (let i = 0; i < 8; i++) {
+        // one delay in each eighth of the stage range, so the echoes spread evenly in time
+        const d = Math.max(1, Math.round((maxLen * (i + rnd())) / 8));
+        const k = st * 8 + i;
+        this.diffLen[k] = d;
+        this.diffBuf[k] = new Float32Array(d);
+        this.diffSign[k] = rnd() < 0.5 ? -1 : 1;
+      }
+      // shuffle which channel gets which delay
+      for (let i = 7; i > 0; i--) {
+        const j = Math.floor(rnd() * (i + 1));
+        const a = st * 8 + i, b = st * 8 + j;
+        const tl = this.diffLen[a]; this.diffLen[a] = this.diffLen[b]; this.diffLen[b] = tl;
+        const tb = this.diffBuf[a]; this.diffBuf[a] = this.diffBuf[b]; this.diffBuf[b] = tb;
+      }
     }
-    this.meanTauH = sumH / (8 * sampleRate);
-    this.meanTauD = sumD / (8 * sampleRate);
+    this._u = new Float64Array(8);       // diffuser working vector / output
+    this._u2 = new Float64Array(8);
+    this.diffTeff = this._measureDiffuser();   // length of the diffuser echo cloud [s]
 
     // Per-line damping filters: broadband gain + low-shelf (b0,b1,a1) + high-shelf (b0,b1,a1)
-    // Indices 0..7 = Hall, 8..15 = Dome
-    this.gMid = new Float64Array(16).fill(0.95);
-    this.lsC = new Float64Array(16 * 3); // [b0, b1, a1]
-    this.hsC = new Float64Array(16 * 3); // [b0, b1, a1]
-    this.lsX1 = new Float64Array(16);
-    this.lsY1 = new Float64Array(16);
-    this.hsX1 = new Float64Array(16);
-    this.hsY1 = new Float64Array(16);
-    for (let i = 0; i < 16; i++) {
+    // Slots 0..NH-1 = hall, NH..NT-1 = round room
+    this.gMid = new Float64Array(NT).fill(0.95);
+    this.lsC = new Float64Array(NT * 3);
+    this.hsC = new Float64Array(NT * 3);
+    this.lsX1 = new Float64Array(NT);
+    this.lsY1 = new Float64Array(NT);
+    this.hsX1 = new Float64Array(NT);
+    this.hsY1 = new Float64Array(NT);
+    for (let i = 0; i < NT; i++) {
       this.lsC[i * 3] = 1;
       this.hsC[i * 3] = 1;
     }
 
-    // Preallocated scratch vectors for process() (zero GC allocations)
-    this._dH = new Float64Array(8);
-    this._dD = new Float64Array(8);
-    this._wH = new Float64Array(8);
-    this._wD = new Float64Array(8);
+    // Preallocated scratch vectors for process()
+    this._dH = new Float64Array(NH);
+    this._dD = new Float64Array(ND);
+    this._wH = new Float64Array(NH);
+    this._wD = new Float64Array(ND);
 
     // Physical room & calibration state
     this.bands = [50, 100, 250, 500, 1000, 2000, 4000, 8000, 16000, 20000];
@@ -207,7 +283,7 @@ class CoupledFDN extends AudioWorkletProcessor {
     this.rh = 50.0;
     this.fCross = 250.0;
 
-    // Smoothed room weights, coupling, and Sabine gains (per-sample smoothing, ~20 ms)
+    // Smoothed room weights, coupling and gains (per-sample smoothing, ~20 ms)
     this.smoothAlpha = 1 - Math.exp(-1 / Math.max(1, 0.020 * sampleRate));
     this.srcH = 1.0; this.srcHT = 1.0;
     this.srcD = 0.0; this.srcDT = 0.0;
@@ -219,10 +295,12 @@ class CoupledFDN extends AudioWorkletProcessor {
     this.bD = 0.47; this.bDT = 0.47;
     this.cH = 0.47; this.cHT = 0.47;
     this.cD = 0.47; this.cDT = 0.47;
+    this.eH = 0.3; this.eHT = 0.3;        // early-tap gains (diffuser output heard directly)
+    this.eD = 0.5; this.eDT = 0.5;
     this.cosT = 0.99; this.cosTT = 0.99;
     this.sinT = 0.10; this.sinTT = 0.10;
 
-    // Low-frequency interaural coherence M/S 1-pole LP at 580 Hz (approximates sinc(2*pi*f*d/c))
+    // Low-frequency interaural coherence M/S 1-pole LP at 580 Hz
     const fCoh = 580.0;
     this.cohA = Math.exp((-2 * Math.PI * fCoh) / sampleRate);
     this.cohM = 0;
@@ -233,7 +311,7 @@ class CoupledFDN extends AudioWorkletProcessor {
     this.fadeGain = 1.0;
     this.fadeStep = 1.0 / Math.max(1, Math.round(0.030 * sampleRate));
 
-    // Throttled ~15 Hz metering (0 IPC when idle)
+    // Throttled ~15 Hz metering (no messages when idle)
     this.meterBlocks = Math.max(1, Math.round(sampleRate / (128 * 15)));
     this.blocks = 0;
     this.peak = 0;
@@ -246,9 +324,49 @@ class CoupledFDN extends AudioWorkletProcessor {
     // Snap initial smoothed values to targets
     this.bH = this.bHT; this.bD = this.bDT;
     this.cH = this.cHT; this.cD = this.cDT;
+    this.eH = this.eHT; this.eD = this.eDT;
     this.cosT = this.cosTT; this.sinT = this.sinTT;
 
     this.port.onmessage = (e) => this.onMessage(e.data);
+  }
+
+  // One sample through the diffuser. Leaves the 8 output channels in this._u (total energy kept).
+  _diffuse(x) {
+    const u = this._u, u2 = this._u2;
+    const { diffBuf, diffLen, diffPtr, diffSign, nStages } = this;
+    for (let i = 0; i < 8; i++) u[i] = x * SIGN_IN[i];
+    for (let st = 0; st < nStages; st++) {
+      const o = st * 8;
+      for (let i = 0; i < 8; i++) {
+        const k = o + i;
+        const b = diffBuf[k];
+        const p = diffPtr[k];
+        const y = b[p];
+        b[p] = u[i];
+        diffPtr[k] = p + 1 >= diffLen[k] ? 0 : p + 1;
+        u2[i] = y;
+      }
+      hadamard8(u2, u);
+      for (let i = 0; i < 8; i++) u[i] *= diffSign[o + i];
+    }
+  }
+
+  // Effective length [s] of the echo cloud that the diffuser makes from one click
+  _measureDiffuser() {
+    let n = 0;
+    for (let st = 0; st < this.nStages; st++) n += Math.round((DIFF_STAGES_MS[st] * sampleRate) / 1000) + 2;
+    const bin = Math.max(1, Math.round(0.002 * sampleRate));
+    const e = new Float64Array(Math.ceil(n / bin) + 1);
+    for (let t = 0; t < n; t++) {
+      this._diffuse(t === 0 ? 1 : 0);
+      let p = 0;
+      for (let i = 0; i < 8; i++) p += this._u[i] * this._u[i];
+      e[Math.floor(t / bin)] += p;
+    }
+    for (let k = 0; k < this.diffBuf.length; k++) { this.diffBuf[k].fill(0); this.diffPtr[k] = 0; }
+    let s1 = 0, s2 = 0;
+    for (let i = 0; i < e.length; i++) { s1 += e[i]; s2 += e[i] * e[i]; }
+    return s2 > 0 ? ((s1 * s1) / s2) * (bin / sampleRate) : 0.05;
   }
 
   onMessage(m) {
@@ -300,10 +418,9 @@ class CoupledFDN extends AudioWorkletProcessor {
   }
 
   _clearStates() {
-    for (let i = 0; i < 8; i++) {
-      this.bufH[i].fill(0);
-      this.bufD[i].fill(0);
-    }
+    for (let i = 0; i < NH; i++) this.bufH[i].fill(0);
+    for (let i = 0; i < ND; i++) this.bufD[i].fill(0);
+    for (let k = 0; k < this.diffBuf.length; k++) this.diffBuf[k].fill(0);
     this.lsX1.fill(0);
     this.lsY1.fill(0);
     this.hsX1.fill(0);
@@ -319,55 +436,57 @@ class CoupledFDN extends AudioWorkletProcessor {
     const cRef = speedOfSound(this.tRef);
     const vH = this.vHall;
     const vD = this.vDome;
+    const TH = this.totalH;
+    const TD = this.totalD;
 
-    // Exact Sabine + Reciprocal calibration:
-    // B_r = C_r = (2 * c * meanTau_r / (pi * V_r))^(1/4)
-    // Guarantees: (1) Hall->Dome === Dome->Hall (0.000 dB reciprocity),
-    //             (2) E[|H(w)|^2] = c / (8 * pi * V_r * d_r) matching modal bank at crossover.
-    const gainH = Math.pow((2 * c * this.meanTauH) / (Math.PI * vH), 0.25);
-    const gainD = Math.pow((2 * c * this.meanTauD) / (Math.PI * vD), 0.25);
+    // Diffuse-field level. One unit of input energy is stored in T_total seconds of delay and read
+    // once per pass, so the output power per sample is b^2 c^2 / (T_total fs). Setting it equal to
+    // the room value c_sound / (4 pi V fs), with b = c, gives:
+    const gainH = Math.pow((TH * c) / (4 * Math.PI * vH), 0.25);
+    const gainD = Math.pow((TD * c) / (4 * Math.PI * vD), 0.25);
     this.bHT = gainH;
     this.cHT = gainH;
     this.bDT = gainD;
     this.cDT = gainD;
+    // Early tap: the diffuser cloud (8 channels, length diffTeff) heard at the level of the tail
+    // (factor 0.85: the cloud has a bell shape, so its peak would otherwise stand above the tail)
+    this.eHT = 0.85 * Math.sqrt((8 * this.diffTeff) / TH);
+    this.eDT = 0.85 * Math.sqrt((8 * this.diffTeff) / TD);
 
-    // Symmetric aperture coupling angle theta:
-    // Effective corridor transmission tauAp ≈ 0.35 accounts for the 0.9 m granite doorway depth
-    // while giving a true double-exponential coupled-room decay and preserving Dome's 21 s tail.
+    // Doorway coupling. Each of the ND round-room lines is rotated against one hall line.
+    // Energy flow per second: hall -> round room = sin^2 * ND / T_hall, back = sin^2 * ND / T_dome.
+    // tauAp = 0.35 is a tuned transmission factor of the 0.9 m deep doorway (not a measured value).
     const tauAp = 0.35;
     const sin2 = Math.min(
       0.25,
-      Math.max(
-        1e-5,
-        ((c * tauAp * this.apertureArea) / 4) * Math.sqrt((this.meanTauH * this.meanTauD) / (vH * vD))
-      )
+      Math.max(1e-5, ((c * tauAp * this.apertureArea) / (4 * ND)) * Math.sqrt((TH * TD) / (vH * vD)))
     );
     this.sinTT = Math.sqrt(sin2);
     this.cosTT = Math.sqrt(1 - sin2);
 
-    const kHD = sin2 / this.meanTauH;
-    const kDH = sin2 / this.meanTauD;
+    const kHD = (sin2 * ND) / TH;
+    const kDH = (sin2 * ND) / TD;
 
-    // 3 target frequencies spanning crossover -> mid -> high air-absorption band
-    // Using f3 = 8 kHz with fHighShelf = 6.2 kHz matches the f^2 ISO 9613-1 air rolloff
-    // accurately at 1 kHz (6 s), 4 kHz (3.1 s), 8 kHz (1.8 s), and 16 kHz (0.8 s).
+    // Target frequencies: crossover, 1 kHz, 8 kHz, and 4 kHz as a fourth check point
     const f1 = Math.max(100, Math.min(350, this.fCross));
     const f2 = 1000;
     const f3 = Math.min(8000, sampleRate * 0.35);
+    const f4 = Math.min(4000, f3 * 0.5);
     const fLowShelf = Math.sqrt(f1 * f2);
-    const fHighShelf = Math.min(6200, sampleRate * 0.32);
+    const fHighMin = 2500;
+    const fHighMax = Math.min(14000, sampleRate * 0.42);
 
-    // Compute temperature-adjusted intrinsic energy decay rates (2*d) at [f1, f2, f3]
-    const freqs = [f1, f2, f3];
-    const dIntH = [0, 0, 0];
-    const dIntD = [0, 0, 0];
+    // Energy decay rates (2*d) at [f1, f2, f3, f4], adjusted for temperature
+    const freqs = [f1, f2, f3, f4];
+    const dIntH = [0, 0, 0, 0];
+    const dIntD = [0, 0, 0, 0];
 
-    for (let bi = 0; bi < 3; bi++) {
+    for (let bi = 0; bi < 4; bi++) {
       const f = freqs[bi];
       const rtHRef = Math.max(0.2, interpLogRT(this.bands, this.rtHall, f));
       const rtDRef = Math.max(0.2, interpLogRT(this.bands, this.rtDome, f));
 
-      // ISO 9613-1 temperature-dependent air absorption delta
+      // ISO 9613-1: change of air absorption with temperature
       const dmAir = airM(f, this.temp, this.rh) - airM(f, this.tRef, this.rh);
       const twoD_H_meas = Math.max(
         0.08 * (2 * LN1000 / rtHRef),
@@ -378,8 +497,7 @@ class CoupledFDN extends AudioWorkletProcessor {
         c * ((2 * LN1000) / (cRef * rtDRef) + dmAir)
       );
 
-      // Gentle wave-coupling compensation (wave amplitudes across mismatched delays experience
-      // ~20% of incoherent ray-tracing leakage), keeping coupled RT60 tightly matched to Chevalier data.
+      // Small correction for the energy that leaks between the rooms (tuned factor 0.20)
       let twoDH = twoD_H_meas;
       let twoDD = twoD_D_meas;
       if (twoD_D_meas < twoD_H_meas) {
@@ -396,41 +514,60 @@ class CoupledFDN extends AudioWorkletProcessor {
       dIntD[bi] = 0.5 * twoDD;
     }
 
-    // Fit 3-band shelving damping per delay line (exact to <0.1% at f1, f2, f3, strictly passive)
-    for (let i = 0; i < 16; i++) {
-      const isDome = i >= 8;
-      const tau = (isDome ? this.lenD[i - 8] : this.lenH[i]) / sampleRate;
+    // Fit the three-band damping of every delay line
+    for (let i = 0; i < NT; i++) {
+      const isDome = i >= NH;
+      const tau = (isDome ? this.lenD[i - NH] : this.lenH[i]) / sampleRate;
       const dArr = isDome ? dIntD : dIntH;
 
-      const t1 = Math.min(0.99985, Math.max(0.05, Math.exp(-dArr[0] * tau)));
-      const t2 = Math.min(0.99985, Math.max(0.05, Math.exp(-dArr[1] * tau)));
-      const t3 = Math.min(0.99985, Math.max(0.05, Math.exp(-dArr[2] * tau)));
+      const t1 = Math.min(0.99985, Math.max(0.02, Math.exp(-dArr[0] * tau)));
+      const t2 = Math.min(0.99985, Math.max(0.02, Math.exp(-dArr[1] * tau)));
+      const t3 = Math.min(0.99985, Math.max(0.02, Math.exp(-dArr[2] * tau)));
 
+      const t4 = Math.min(0.99985, Math.max(0.02, Math.exp(-dArr[3] * tau)));
+      const off = i * 3;
       let gM = t2;
       let gL = t1 / t2;
       let gH = t3 / t2;
-      const off = i * 3;
 
-      // 3-step fixed-point refinement so cascaded shelves hit (t1, t2, t3) accurately
-      for (let iter = 0; iter < 3; iter++) {
+      // For a given corner of the high shelf: fit the gains so the line hits (t1, t2, t3),
+      // then return its gain at the fourth point f4.
+      const fit = (fHighShelf) => {
+        gM = t2; gL = t1 / t2; gH = t3 / t2;
+        for (let iter = 0; iter < 5; iter++) {
+          calcLowShelf(gL, fLowShelf, sampleRate, this.lsC, off);
+          calcHighShelf(gH, fHighShelf, sampleRate, this.hsC, off);
+          const lb0 = this.lsC[off], lb1 = this.lsC[off + 1], la1 = this.lsC[off + 2];
+          const hb0 = this.hsC[off], hb1 = this.hsC[off + 1], ha1 = this.hsC[off + 2];
+          const m1 = gM * mag1(lb0, lb1, la1, f1, sampleRate) * mag1(hb0, hb1, ha1, f1, sampleRate);
+          const m2 = gM * mag1(lb0, lb1, la1, f2, sampleRate) * mag1(hb0, hb1, ha1, f2, sampleRate);
+          const m3 = gM * mag1(lb0, lb1, la1, f3, sampleRate) * mag1(hb0, hb1, ha1, f3, sampleRate);
+          gM *= t2 / Math.max(m2, 1e-6);
+          gL *= (t1 / Math.max(m1, 1e-6)) / (t2 / Math.max(m2, 1e-6));
+          gH *= (t3 / Math.max(m3, 1e-6)) / (t2 / Math.max(m2, 1e-6));
+        }
         calcLowShelf(gL, fLowShelf, sampleRate, this.lsC, off);
         calcHighShelf(gH, fHighShelf, sampleRate, this.hsC, off);
-        const lb0 = this.lsC[off], lb1 = this.lsC[off + 1], la1 = this.lsC[off + 2];
-        const hb0 = this.hsC[off], hb1 = this.hsC[off + 1], ha1 = this.hsC[off + 2];
+        return gM * mag1(this.lsC[off], this.lsC[off + 1], this.lsC[off + 2], f4, sampleRate) *
+          mag1(this.hsC[off], this.hsC[off + 1], this.hsC[off + 2], f4, sampleRate);
+      };
 
-        const m1 = gM * mag1(lb0, lb1, la1, f1, sampleRate) * mag1(hb0, hb1, ha1, f1, sampleRate);
-        const m2 = gM * mag1(lb0, lb1, la1, f2, sampleRate) * mag1(hb0, hb1, ha1, f2, sampleRate);
-        const m3 = gM * mag1(lb0, lb1, la1, f3, sampleRate) * mag1(hb0, hb1, ha1, f3, sampleRate);
-
-        gM *= t2 / Math.max(m2, 1e-6);
-        gL *= (t1 / Math.max(m1, 1e-6)) / (t2 / Math.max(m2, 1e-6));
-        gH *= (t3 / Math.max(m3, 1e-6)) / (t2 / Math.max(m2, 1e-6));
+      // Move the corner of the high shelf until the fourth point (4 kHz) fits as well.
+      // A higher corner gives less loss at 4 kHz, so a simple bisection works.
+      let lo = fHighMin, hi = fHighMax;
+      if (fit(lo) >= t4) {
+        hi = lo;                                  // even the lowest corner loses too little: keep it
+      } else if (fit(hi) <= t4) {
+        lo = hi;                                  // even the highest corner loses too much: keep it
+      } else {
+        for (let it = 0; it < 12; it++) {
+          const mid = Math.sqrt(lo * hi);
+          if (fit(mid) < t4) lo = mid; else hi = mid;
+        }
       }
+      fit(Math.sqrt(lo * hi));
 
-      calcLowShelf(gL, fLowShelf, sampleRate, this.lsC, off);
-      calcHighShelf(gH, fHighShelf, sampleRate, this.hsC, off);
-
-      // Final passivity guard: max possible gain of monotone 1st-order shelves is gM * max(1,gL) * max(1,gH)
+      // Passivity guard: the largest possible gain of the line must stay below 1
       const peakGain = gM * Math.max(1, gL) * Math.max(1, gH);
       if (peakGain > 0.99985) {
         gM *= 0.99985 / peakGain;
@@ -450,7 +587,8 @@ class CoupledFDN extends AudioWorkletProcessor {
     const {
       bufH, bufD, lenH, lenD, ptrH, ptrD,
       gMid, lsC, hsC, lsX1, lsY1, hsX1, hsY1,
-      _dH, _dD, _wH, _wD,
+      _dH, _dD, _wH, _wD, _u,
+      injH, injD, pickHL, pickHR, pickDL, pickDR,
       smoothAlpha, cohA,
     } = this;
 
@@ -458,6 +596,7 @@ class CoupledFDN extends AudioWorkletProcessor {
     let lisH = this.lisH, lisD = this.lisD;
     let wetGain = this.wetGain;
     let bH = this.bH, bD = this.bD, cH = this.cH, cD = this.cD;
+    let eH = this.eH, eD = this.eD;
     let cosT = this.cosT, sinT = this.sinT;
     let cohM = this.cohM, cohS = this.cohS;
     let silencing = this.silencing, fadeGain = this.fadeGain;
@@ -466,12 +605,13 @@ class CoupledFDN extends AudioWorkletProcessor {
     const lisHT = this.lisHT, lisDT = this.lisDT;
     const wetGainT = this.wetGainT;
     const bHT = this.bHT, bDT = this.bDT, cHT = this.cHT, cDT = this.cDT;
+    const eHT = this.eHT, eDT = this.eDT;
     const cosTT = this.cosTT, sinTT = this.sinTT;
 
     let peak = this.peak;
 
     for (let n = 0; n < blockLen; n++) {
-      // Smooth parameters per sample (zero zipper noise on drag or temp change)
+      // Smooth parameters per sample (no zipper noise on drag or temperature change)
       srcH += smoothAlpha * (srcHT - srcH);
       srcD += smoothAlpha * (srcDT - srcD);
       lisH += smoothAlpha * (lisHT - lisH);
@@ -481,49 +621,62 @@ class CoupledFDN extends AudioWorkletProcessor {
       bD += smoothAlpha * (bDT - bD);
       cH += smoothAlpha * (cHT - cH);
       cD += smoothAlpha * (cDT - cD);
+      eH += smoothAlpha * (eHT - eH);
+      eD += smoothAlpha * (eDT - eD);
       cosT += smoothAlpha * (cosTT - cosT);
       sinT += smoothAlpha * (sinTT - sinT);
 
       const xIn = (!silencing && inp) ? inp[n] : 0;
 
-      // 1. Read 8 Hall + 8 Dome delay lines and apply per-line 3-band damping
+      // 0. Input diffuser: one click -> a dense cloud of echoes in 8 channels (this._u)
+      this._diffuse(xIn);
+      let earlyL = 0, earlyR = 0;
+      for (let i = 0; i < 8; i++) {
+        earlyL += SIGN_L[i] * _u[i];
+        earlyR += SIGN_R[i] * _u[i];
+      }
+
+      // 1. Read the delay lines and apply the per-line damping
       let sumHL = 0, sumHR = 0, sumDL = 0, sumDR = 0;
 
-      for (let i = 0; i < 8; i++) {
-        // Hall line i (filter slot i)
-        let x = bufH[i][ptrH[i]];
-        let o = i * 3;
+      for (let i = 0; i < NH; i++) {
+        const x = bufH[i][ptrH[i]];
+        const o = i * 3;
         let y = lsC[o] * x + lsC[o + 1] * lsX1[i] - lsC[o + 2] * lsY1[i];
         if (y > -1e-30 && y < 1e-30) y = 0;
         lsX1[i] = x; lsY1[i] = y;
         let hOut = hsC[o] * y + hsC[o + 1] * hsX1[i] - hsC[o + 2] * hsY1[i];
         if (hOut > -1e-30 && hOut < 1e-30) hOut = 0;
         hsX1[i] = y; hsY1[i] = hOut;
-        let z = hOut * gMid[i];
+        const z = hOut * gMid[i];
         _dH[i] = z;
-        sumHL += SIGN_L[i] * z;
-        sumHR += SIGN_R[i] * z;
-
-        // Dome line i (filter slot i + 8)
-        const j = i + 8;
-        x = bufD[i][ptrD[i]];
-        o = j * 3;
-        y = lsC[o] * x + lsC[o + 1] * lsX1[j] - lsC[o + 2] * lsY1[j];
+        sumHL += pickHL[i] * z;
+        sumHR += pickHR[i] * z;
+      }
+      for (let i = 0; i < ND; i++) {
+        const j = i + NH;
+        const x = bufD[i][ptrD[i]];
+        const o = j * 3;
+        let y = lsC[o] * x + lsC[o + 1] * lsX1[j] - lsC[o + 2] * lsY1[j];
         if (y > -1e-30 && y < 1e-30) y = 0;
         lsX1[j] = x; lsY1[j] = y;
-        hOut = hsC[o] * y + hsC[o + 1] * hsX1[j] - hsC[o + 2] * hsY1[j];
+        let hOut = hsC[o] * y + hsC[o + 1] * hsX1[j] - hsC[o + 2] * hsY1[j];
         if (hOut > -1e-30 && hOut < 1e-30) hOut = 0;
         hsX1[j] = y; hsY1[j] = hOut;
-        z = hOut * gMid[j];
+        const z = hOut * gMid[j];
         _dD[i] = z;
-        sumDL += SIGN_L[i] * z;
-        sumDR += SIGN_R[i] * z;
+        sumDL += pickDL[i] * z;
+        sumDR += pickDR[i] * z;
       }
 
-      // 2. Stereo pickup + power-preserving M/S low-frequency interaural coherence blend
-      const rawL = lisH * cH * sumHL + lisD * cD * sumDL;
-      const rawR = lisH * cH * sumHR + lisD * cD * sumDR;
+      // 2. Stereo pickup: tail from the lines + early cloud from the diffuser (same room only)
+      const inH = srcH * bH;
+      const inD = srcD * bD;
+      const earlyGain = lisH * cH * inH * eH + lisD * cD * inD * eD;
+      const rawL = lisH * cH * sumHL + lisD * cD * sumDL + earlyGain * earlyL;
+      const rawR = lisH * cH * sumHR + lisD * cD * sumDR + earlyGain * earlyR;
 
+      // Low-frequency coherence blend (mono below ~580 Hz, power kept)
       const mid = (rawL + rawR) * INV_SQRT2;
       const side = (rawL - rawR) * INV_SQRT2;
       cohM = (1 - cohA) * mid + cohA * cohM;
@@ -531,32 +684,28 @@ class CoupledFDN extends AudioWorkletProcessor {
       if (cohM > -1e-30 && cohM < 1e-30) cohM = 0;
       if (cohS > -1e-30 && cohS < 1e-30) cohS = 0;
 
-      // M' = sqrt(2)*M_lp + M_hp, S' = S_hp => |L'|^2 = |R'|^2 = 1.000 (0 dB flat), IACC = |H_lp(f)|^2
       const midOut = SQRT2 * cohM + (mid - cohM);
       const sideOut = side - cohS;
       let oL = (midOut + sideOut) * INV_SQRT2 * wetGain;
       let oR = (midOut - sideOut) * INV_SQRT2 * wetGain;
 
-      // 3. Unitary intra-room Hadamard mixing + orthogonal inter-room aperture rotation
-      hadamard8(_dH, _wH);
-      hadamard8(_dD, _wD);
+      // 3. Mixing inside each room, doorway rotation, new input
+      hadamardN(_dH, _wH, NH);
+      hadamardN(_dD, _wD, ND);
 
-      const inH = xIn * srcH * bH;
-      const inD = xIn * srcD * bD;
-
-      for (let i = 0; i < 8; i++) {
-        const wHi = _wH[i];
-        const wDi = _wD[i];
-        const nextH = cosT * wHi + sinT * wDi + inH * SIGN_IN[i];
-        const nextD = -sinT * wHi + cosT * wDi + inD * SIGN_IN[i];
-
-        const pH = ptrH[i];
-        bufH[i][pH] = nextH;
-        ptrH[i] = pH + 1 >= lenH[i] ? 0 : pH + 1;
-
-        const pD = ptrD[i];
-        bufD[i][pD] = nextD;
-        ptrD[i] = pD + 1 >= lenD[i] ? 0 : pD + 1;
+      for (let i = 0; i < NH; i++) {
+        let next = _wH[i];
+        if ((i & 1) === 0) next = cosT * next + sinT * _wD[i >> 1];   // even hall lines are coupled
+        next += inH * injH[i] * _u[i & 7];
+        const p = ptrH[i];
+        bufH[i][p] = next;
+        ptrH[i] = p + 1 >= lenH[i] ? 0 : p + 1;
+      }
+      for (let i = 0; i < ND; i++) {
+        const next = -sinT * _wH[i << 1] + cosT * _wD[i] + inD * injD[i] * _u[i & 7];
+        const p = ptrD[i];
+        bufD[i][p] = next;
+        ptrD[i] = p + 1 >= lenD[i] ? 0 : p + 1;
       }
 
       // 4. Smooth silence fade-out (~30 ms)
@@ -590,6 +739,7 @@ class CoupledFDN extends AudioWorkletProcessor {
     this.lisH = lisH; this.lisD = lisD;
     this.wetGain = wetGain;
     this.bH = bH; this.bD = bD; this.cH = cH; this.cD = cD;
+    this.eH = eH; this.eD = eD;
     this.cosT = cosT; this.sinT = sinT;
     this.cohM = cohM; this.cohS = cohS;
     this.silencing = silencing; this.fadeGain = fadeGain;

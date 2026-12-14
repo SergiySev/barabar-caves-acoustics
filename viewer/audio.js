@@ -1116,7 +1116,10 @@ export function createAudioEngine(callbacks = {}) {
     if (typeof opts.pitchHz === 'number' && Number.isFinite(opts.pitchHz)) {
       voiceOpts.pitchHz = clamp(opts.pitchHz, 30, 440);
     }
-    if (typeof opts.vibrato === 'number' && Number.isFinite(opts.vibrato)) {
+    if (typeof opts.vibrato === 'boolean') {
+      // the checkbox in the page sends on/off; on = the default natural depth
+      voiceOpts.vibrato = opts.vibrato ? 0.0055 : 0;
+    } else if (typeof opts.vibrato === 'number' && Number.isFinite(opts.vibrato)) {
       voiceOpts.vibrato = clamp(opts.vibrato, 0, 0.05);
     }
     applyVoiceParams();

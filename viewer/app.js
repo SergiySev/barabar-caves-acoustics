@@ -1095,10 +1095,17 @@ const audio = createAudioEngine({
 
 async function requireAudio() {
   if (!S.meta) return false;
+  if (!S.loadedModes || !S.cellmap) {
+    // the first block of resonances is still downloading: starting now would give a silent low end
+    showError('audio', 'The cave data is still loading. Please try again in a moment.');
+    return false;
+  }
   showError('audio', '');
   if (audio.isReady()) return true;
   const ok = await audio.ensureStarted(buildModelState());
   if (ok) {
+    // more resonances may have arrived while the audio engine was starting: send the current set again
+    audio.updateModelData(buildModelState());
     audio.setVolume(+$('vol').value);
     if (typeof audio.setDry === 'function') audio.setDry($('dry').checked);
     audio.setVoice({ vowel: $('vowel').value, pitchHz: pitchHz(), vibrato: $('vibrato').checked });
@@ -1272,6 +1279,17 @@ function nearestModes(f, count) {
   return idx.slice(0, Math.min(count, n)).sort((a, b) => a - b);
 }
 
+// Mode whose frequency at the reference temperature (21.5 C) is nearest to fRef.
+// The guided demos name a resonance by this value, so the choice must not depend on the temperature slider.
+function modeByRefFreq(fRef) {
+  const n = S.loadedModes;
+  let best = 0;
+  for (let k = 1; k < n; k++) {
+    if (Math.abs(S.freqRef[k] - fRef) < Math.abs(S.freqRef[best] - fRef)) best = k;
+  }
+  return best;
+}
+
 function updateModeTable() {
   if (!S.meta || !S.loadedModes) return;
   const f = MAP.f;
@@ -1367,7 +1385,7 @@ async function runPreset(kind) {
   $('map').checked = true;
 
   if (kind === 'hall34') {
-    const k = nearestModes(34.5, 1)[0];
+    const k = modeByRefFreq(34.5);
     const f = modeFreq(k);
     place('src', -4.2, 1.5, 0.6);
     place('lis', 1.8, 1.5, 1.2);
@@ -1387,7 +1405,7 @@ async function runPreset(kind) {
       updateSpecInfo();
     }
   } else if (kind === 'dome60') {
-    const k = nearestModes(59.7, 1)[0];
+    const k = modeByRefFreq(59.7);
     const f = modeFreq(k);
     place('src', d.cx - 0.8, 1.5, d.cz + 0.5);
     place('lis', d.cx + 1.1, 1.5, d.cz - 0.5);
@@ -1407,7 +1425,7 @@ async function runPreset(kind) {
       updateSpecInfo();
     }
   } else if (kind === 'couple') {
-    const k = nearestModes(58.0, 1)[0];
+    const k = modeByRefFreq(58.0);
     const f = modeFreq(k);
     place('src', -3.8, 1.5, 0.5);
     place('lis', d.cx + 0.6, 1.5, d.cz - 0.4);
@@ -1423,7 +1441,7 @@ async function runPreset(kind) {
       updateSpecInfo();
     }
   } else if (kind === 'node') {
-    const k = nearestModes(34.5, 1)[0];
+    const k = modeByRefFreq(34.5);
     const f = modeFreq(k);
     // Find a true antinode and main-hall interior pressure node of the 34.5 Hz mode at y ≈ 1.5 m
     // Restrict z >= -0.8 to stay cleanly inside the main hall (never in the entrance tunnel)
@@ -2044,7 +2062,7 @@ async function loadAll() {
 
     bindUI();
     pick('src');
-    const k34 = nearestModes(34.5, 1)[0] ?? 0;
+    const k34 = modeByRefFreq(34.5);
     MAP.singleIdx = k34;
     S.toneHz = modeFreq(k34);
     $('tone').value = hzToSlider(S.toneHz);
