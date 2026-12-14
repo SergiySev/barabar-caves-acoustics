@@ -3,9 +3,78 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Barabar caves: what the measurements say</title>
-<meta name="description" content="An independent re-check of the published measurements of the Barabar and Nagarjuni rock-cut caves (Bihar, India): sound, sizes, doors, wall lean, site and sun.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2314161a'/%3E%3Cpath d='M5 23c0-8 4.5-14 11-14s11 6 11 14' fill='none' stroke='%23e8c268' stroke-width='2.6' stroke-linecap='round'/%3E%3Ccircle cx='12' cy='21' r='2.6' fill='%23ff9d3c'/%3E%3Ccircle cx='21' cy='19' r='2.6' fill='%234db3ff'/%3E%3C/svg%3E">
+<title>Barabar Caves Acoustics &amp; Measurements: 34.4 Hz, Echo &amp; 3D Model</title>
+<meta name="description" content="Independent check of Barabar and Nagarjuni caves measurements (Bihar, India): acoustics, 34.4 Hz resonance, reverberation, 0.849 m unit, and 3D sound model.">
+<link rel="canonical" href="https://sergiysev.github.io/barabar-caves-acoustics/">
+<meta name="theme-color" content="#14161a">
+<link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="./assets/favicon-96.png" type="image/png" sizes="96x96">
+<link rel="icon" href="./favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="./assets/apple-touch-icon.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Barabar Caves Acoustics">
+<meta property="og:title" content="Barabar Caves Acoustics &amp; Measurements: 34.4 Hz, Echo &amp; 3D Model">
+<meta property="og:description" content="Independent check of Barabar and Nagarjuni caves measurements (Bihar, India): acoustics, 34.4 Hz resonance, reverberation, 0.849 m unit, and 3D sound model.">
+<meta property="og:url" content="https://sergiysev.github.io/barabar-caves-acoustics/">
+<meta property="og:image" content="https://sergiysev.github.io/barabar-caves-acoustics/assets/viewer-preview.jpg">
+<meta property="og:image:width" content="800">
+<meta property="og:image:height" content="450">
+<meta property="og:image:alt" content="Interactive 3D acoustic model of the Sudama cave at Barabar showing a coloured standing-wave loudness map on the floor.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Barabar Caves Acoustics &amp; Measurements: 34.4 Hz, Echo &amp; 3D Model">
+<meta name="twitter:description" content="Independent check of Barabar and Nagarjuni caves measurements (Bihar, India): acoustics, 34.4 Hz resonance, reverberation, 0.849 m unit, and 3D sound model.">
+<meta name="twitter:image" content="https://sergiysev.github.io/barabar-caves-acoustics/assets/viewer-preview.jpg">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "Barabar caves: what the measurements say",
+  "description": "Independent check of Barabar and Nagarjuni caves measurements (Bihar, India): acoustics, 34.4 Hz resonance, reverberation, 0.849 m unit, and 3D sound model.",
+  "image": "https://sergiysev.github.io/barabar-caves-acoustics/assets/viewer-preview.jpg",
+  "url": "https://sergiysev.github.io/barabar-caves-acoustics/",
+  "mainEntityOfPage": "https://sergiysev.github.io/barabar-caves-acoustics/",
+  "inLanguage": "en",
+  "datePublished": "2026-12-14",
+  "dateModified": "2026-12-14",
+  "author": {
+    "@type": "Person",
+    "name": "SergiySev",
+    "url": "https://github.com/SergiySev"
+  },
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "keywords": [
+    "Barabar Caves",
+    "Sudama Cave",
+    "Nagarjuni Caves",
+    "Barabar caves acoustics",
+    "34.4 Hz resonance",
+    "archaeoacoustics",
+    "Mauryan polish",
+    "Lomas Rishi",
+    "Karan Chopar",
+    "Gopika"
+  ],
+  "about": [
+    {
+      "@type": "Place",
+      "name": "Barabar Caves",
+      "address": {
+        "@type": "PostalAddress",
+        "addressRegion": "Bihar",
+        "addressCountry": "IN"
+      }
+    },
+    {
+      "@type": "Thing",
+      "name": "Archaeoacoustics"
+    },
+    {
+      "@type": "Thing",
+      "name": "Acoustic resonance"
+    }
+  ]
+}
+</script>
 <style>
   :root {
     color-scheme: light;
@@ -128,7 +197,7 @@
         <p class="hint">The model runs in your browser, with nothing to install. Use headphones: most of the sound is very low.</p>
       </div>
       <a class="shot" href="./viewer/" aria-label="Open the 3D sound model of the Sudama cave">
-        <img src="./assets/viewer-preview.jpg" width="800" height="450" alt="The 3D sound model: a cut-open view of the Sudama cave with a coloured loudness map on the floor, a sound source, a listener, and a panel of sound controls.">
+        <img src="./assets/viewer-preview.jpg" width="800" height="450" fetchpriority="high" alt="The 3D sound model: a cut-open view of the Sudama cave with a coloured loudness map on the floor, a sound source, a listener, and a panel of sound controls.">
         <span class="shot-cap">The Sudama cave in the sound model. Move the source and the listener, then sing, clap or pop a balloon.</span>
       </a>
     </div>
@@ -141,7 +210,7 @@ By <a href="https://github.com/SergiySev">SergiySev</a>, December 2026.
 The calculations were made with the help of Claude, an AI model by Anthropic. No independent expert has checked them. Code and data: <a href="https://github.com/SergiySev/barabar-caves-acoustics">github.com/SergiySev/barabar-caves-acoustics</a>.</p>
 
 <div class="box key" id="short">
-<h3 style="margin-top:2px">In short</h3>
+<h2 style="margin-top:2px;font-size:18px;padding-top:0">In short</h2>
 <ul>
   <li><b>The sound is explained by the shape.</b> Resonances computed from phone 3D scans match the measured ones within 0.1 to 0.6 Hz. Hard walls and geometry are enough.</li>
   <li><b>The shared 34.4 Hz is real, but it comes from a shared unit of length.</b> It is not a sign of acoustic tuning. Twin caves with the same plan sound different.</li>
@@ -173,10 +242,10 @@ The calculations were made with the help of Claude, an AI model by Anthropic. No
 </nav>
 
 <h2 id="sources">1. Sources and method</h2>
-<p>The seven caves were cut into granite under the Maurya kings Ashoka and Dasaratha. Inscriptions give them to the Ajivika ascetics. The inside walls are polished like a mirror. The caves are known for a very long echo.</p>
+<p>The seven caves were cut into granite under the Maurya kings Ashoka and Dasaratha. Inscriptions give them to the Ajivika ascetics. The inside walls are polished like a mirror (the Mauryan polish). The caves are known for a very long echo.</p>
 <p>This page does not report new field work. It re-checks numbers that others measured.</p>
 <ul>
-  <li><b>Reports made for the film project BAM (Jayan Films).</b> A geometry study by the firm AGP, a study by the surveyor Lazime (laser scans from 2017), an acoustic study by Marc Chevalier (balloon bursts on 11 and 12 March 2020), a study by the stonecutter Gilbert Margueritte, and 74 sheets of surface roughness. These reports are sold by the film makers and are not copied here. Only single numbers are quoted.</li>
+  <li><b>Reports made for the film project BAM (<i>Builders of the Ancient Mysteries</i>, Jayan Films).</b> A geometry study by the firm AGP, a study by the surveyor Lazime (laser scans from 2017), an acoustic study by Marc Chevalier (balloon bursts on 11 and 12 March 2020), a study by the stonecutter Gilbert Margueritte, and 74 sheets of surface roughness. These reports are sold by the film makers and are not copied here. Only single numbers are quoted.</li>
   <li><b>3D phone scans</b> of the caves by Benjamin Biard, published on Sketchfab.</li>
   <li><b>Older literature:</b> Fergusson and Burgess (1880), Falk (2008), Balasubramaniam (2009), Danino (2015).</li>
 </ul>
@@ -189,7 +258,7 @@ The calculations were made with the help of Claude, an AI model by Anthropic. No
 </ul>
 <p class="note">All scripts are in the folder <code>analysis/</code> of the repository.</p>
 
-<h2 id="sound">2. Sound</h2>
+<h2 id="sound">2. Sound and acoustics</h2>
 <h3>Computed and measured resonances agree</h3>
 <p>The table compares the lowest resonances. "Computed" comes from the phone scans. "Measured" comes from the Chevalier report. Both are for air at 21.5 °C.</p>
 <div class="tw"><table>
@@ -221,7 +290,7 @@ The calculations were made with the help of Claude, an AI model by Anthropic. No
 </div>
 
 <h2 id="ring">3. What keeps the ring</h2>
-<p>Low notes ring for a very long time in these caves. In the round room of Sudama one resonance near 60 Hz takes about 45 seconds to fade. Was this wanted? The measured decay times can be split into three losses.</p>
+<p>Low notes ring for a very long time in these caves. In the round room of Sudama one resonance near 60 Hz takes about 45 seconds to fade (reverberation time RT60). Was this wanted? The measured decay times can be split into three losses.</p>
 
 <div class="viz-root" id="c-loss">
   <h4>Where the sound energy goes</h4>
