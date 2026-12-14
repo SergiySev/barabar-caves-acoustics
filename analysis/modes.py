@@ -3,7 +3,6 @@ sys.path.insert(0,os.path.dirname(__file__))
 from load import *
 import scipy.sparse as sp, scipy.ndimage as ndi
 from scipy.sparse.linalg import lobpcg
-import pyamg
 rng=np.random.default_rng(1)
 C_SOUND=346.5  # m/s at 25 C
 def sample(V,F,dens):
@@ -24,11 +23,24 @@ def solve(mask,h,dirich=None,k=14):
     rows=np.concatenate(rows); cols=np.concatenate(cols)
     A=sp.coo_matrix((-np.ones(len(rows)),(rows,cols)),shape=(n,n)).tocsr()+sp.diags(diag)
     A=A/h**2 + sp.identity(n)*1e-4
+    import pyamg
     ml=pyamg.smoothed_aggregation_solver(A.tocsr()); M=ml.aspreconditioner()
     X=rng.standard_normal((n,k)); 
     w,v=lobpcg(A,X,M=M,largest=False,tol=1e-6,maxiter=300)
     w=np.sort(w)-1e-4; w[w<0]=0
     return C_SOUND*np.sqrt(w)/(2*np.pi), n*h**3
+def prune_crevices(mask):
+    """Remove dead-end wall crevices and dangling 1-voxel slots via 6-connected opening."""
+    struct6 = ndi.generate_binary_structure(3, 1)
+    opened = ndi.binary_opening(mask, structure=struct6)
+    lab, n = ndi.label(opened, structure=struct6)
+    if n == 0:
+        return mask
+    sizes = np.bincount(lab.ravel())
+    sizes[0] = 0
+    return lab == int(np.argmax(sizes))
+
+
 def chamber(Vr,F,roi,seed,h,blockers=(),open_face=None):
     r=np.array(roi,float); lo=r[[0,2,4]]; hi=r[[1,3,5]]
     shape=np.ceil((hi-lo)/h).astype(int)
@@ -45,7 +57,7 @@ def chamber(Vr,F,roi,seed,h,blockers=(),open_face=None):
         cnt+=np.flip(np.logical_or.accumulate(np.flip(wall,ax),axis=ax),ax)
     lab,_=ndi.label((~wall)&(cnt>=5))   # 6-connectivity
     s=((np.array(seed)-lo)/h).astype(int); L=lab[tuple(s)]; assert L>0,'seed in wall'
-    fluid=lab==L
+    fluid=prune_crevices(lab==L)
     dirich=None
     if open_face:
         ax,side=open_face; dirich=np.zeros(shape,bool); sl=[slice(None)]*3; sl[ax]=0 if side=='min' else -1; dirich[tuple(sl)]=True
@@ -54,7 +66,7 @@ def chamber(Vr,F,roi,seed,h,blockers=(),open_face=None):
     for ax in range(3):
         for s_ in (0,-1):
             sl=[slice(None)]*3; sl[ax]=s_; touch+=fluid[tuple(sl)].sum()
-    loose=fluid|(ndi.binary_dilation(fluid)&wall)
+    loose=prune_crevices(fluid|(ndi.binary_dilation(fluid)&wall))
     return fluid,loose,dirich,touch*h*h
 if __name__=='__main__':
     # self-test on a 10 x 4 x 6 box

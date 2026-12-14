@@ -3,40 +3,508 @@
 <head>
 <meta charset="utf-8">
 <title>Sudama cave: sound model</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2314161a'/%3E%3Cpath d='M5 23c0-8 4.5-14 11-14s11 6 11 14' fill='none' stroke='%23e8c268' stroke-width='2.6' stroke-linecap='round'/%3E%3Ccircle cx='12' cy='21' r='2.6' fill='%23ff9d3c'/%3E%3Ccircle cx='21' cy='19' r='2.6' fill='%234db3ff'/%3E%3C/svg%3E">
 <style>
-  :root { --bg:#14161a; --panel:#1d2026; --line:#2e333c; --text:#e6e8ec; --dim:#9aa1ad; --src:#ff9d3c; --lis:#4db3ff; --accent:#e8c268; }
+  :root {
+    --bg: #14161a;
+    --panel: #1c1f26;
+    --surface: #252a33;
+    --surface-hi: #2f3642;
+    --line: #303642;
+    --text: #e8eaef;
+    --dim: #9aa2b1;
+    --src: #ff9d3c;
+    --lis: #4db3ff;
+    --accent: #e8c268;
+    --danger: #f06565;
+    --ok: #5cd489;
+  }
   * { box-sizing: border-box; }
-  html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font:14px/1.4 -apple-system, "Segoe UI", Roboto, sans-serif; }
-  #app { display:flex; height:100%; }
-  #view { flex:1; position:relative; min-width:0; }
-  #view canvas { display:block; }
-  #panel { width:340px; flex:none; background:var(--panel); border-left:1px solid var(--line); overflow-y:auto; padding:14px 16px 30px; }
-  h1 { font-size:17px; margin:0 0 2px; }
-  h2 { font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--dim); margin:18px 0 8px; font-weight:600; }
-  p.note { color:var(--dim); font-size:12.5px; margin:4px 0 8px; }
-  button { background:#2a2f38; color:var(--text); border:1px solid var(--line); border-radius:7px; padding:7px 10px; font:inherit; cursor:pointer; }
-  button:hover { background:#343a45; }
-  button.on { background:var(--accent); color:#1a1a1a; border-color:var(--accent); }
-  button.big { width:100%; padding:11px; font-weight:600; background:var(--accent); color:#1a1a1a; border-color:var(--accent); }
-  button:disabled { opacity:.45; cursor:default; }
-  .row { display:flex; gap:6px; flex-wrap:wrap; margin:6px 0; align-items:center; }
-  .row > button { flex:1; }
-  label.sl { display:block; margin:8px 0 2px; color:var(--dim); font-size:12.5px; }
-  label.sl b { color:var(--text); font-weight:600; }
-  input[type=range] { width:100%; accent-color:var(--accent); }
-  select, input[type=file] { width:100%; background:#2a2f38; color:var(--text); border:1px solid var(--line); border-radius:7px; padding:6px; font:inherit; }
-  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:5px; vertical-align:middle; }
-  #modes { width:100%; border-collapse:collapse; font-size:12.5px; font-variant-numeric:tabular-nums; }
-  #modes td { padding:3px 4px; border-bottom:1px solid var(--line); cursor:pointer; }
-  #modes tr:hover td { background:#262b33; }
-  #modes tr.near td { color:var(--accent); }
-  #spec { width:100%; height:90px; background:#101216; border:1px solid var(--line); border-radius:7px; display:block; }
-  #status { position:absolute; left:12px; top:10px; background:rgba(20,22,26,.8); padding:6px 10px; border-radius:7px; font-size:12.5px; pointer-events:none; }
-  #hint { position:absolute; left:12px; bottom:10px; color:var(--dim); font-size:12px; background:rgba(20,22,26,.7); padding:5px 9px; border-radius:7px; pointer-events:none; }
-  .hide { display:none !important; }
-  .chk { display:flex; gap:7px; align-items:center; margin:6px 0; }
-  a { color:var(--accent); }
+  html, body {
+    margin: 0;
+    height: 100vh;
+    height: 100dvh;
+    background: var(--bg);
+    color: var(--text);
+    font: 13.5px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+  }
+  #app {
+    display: flex;
+    height: 100vh;
+    height: 100dvh;
+    width: 100%;
+    overflow: hidden;
+  }
+  #view {
+    flex: 1;
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--bg);
+    touch-action: none;
+  }
+  #view canvas { display: block; width: 100%; height: 100%; }
+
+  #panel {
+    width: 360px;
+    flex: none;
+    background: var(--panel);
+    border-left: 1px solid var(--line);
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 12px 14px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  h1 { font-size: 16px; margin: 0; line-height: 1.25; }
+  h2 {
+    font-size: 11px;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    color: var(--dim);
+    margin: 12px 0 6px;
+    font-weight: 600;
+  }
+  h2:first-child { margin-top: 2px; }
+  p.note { color: var(--dim); font-size: 12px; margin: 3px 0 6px; line-height: 1.38; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  button {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    padding: 7px 10px;
+    font: inherit;
+    line-height: 1.25;
+    cursor: pointer;
+    min-width: 0;
+    transition: background .12s, border-color .12s, color .12s;
+  }
+  button:hover:not(:disabled) { background: var(--surface-hi); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.on {
+    background: var(--accent);
+    color: #15171b;
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+  button.big {
+    padding: 9px 12px;
+    font-weight: 600;
+    background: var(--accent);
+    color: #15171b;
+    border-color: var(--accent);
+  }
+  button.big:hover:not(:disabled) { background: #f2cf7c; }
+  button.big.muted {
+    background: #3a2326;
+    color: #ffd4d4;
+    border-color: var(--danger);
+  }
+  button.big.ready {
+    background: #1f3327;
+    color: #c9f7da;
+    border-color: #3d7d57;
+  }
+  button.big.ready:hover:not(:disabled) { background: #264031; }
+  button.sm { padding: 5px 8px; font-size: 12px; }
+
+  /* High-contrast Source & Listener marker buttons */
+  button.pick-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-weight: 500;
+  }
+  button.pick-src.on {
+    background: #2f2316;
+    color: #fff3e4;
+    border-color: var(--src);
+    box-shadow: inset 0 0 0 1px var(--src);
+  }
+  button.pick-lis.on {
+    background: #162635;
+    color: #e6f4ff;
+    border-color: var(--lis);
+    box-shadow: inset 0 0 0 1px var(--lis);
+  }
+  .dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    flex: none;
+    border-radius: 50%;
+    border: 1.5px solid rgba(0, 0, 0, .6);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, .35);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin: 5px 0;
+    align-items: stretch;
+  }
+  .row > button { flex: 1 1 0; }
+  .grid2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin: 5px 0;
+  }
+  .grid2 > button { text-align: left; padding: 6px 8px; font-size: 12px; }
+  .grid2 > button small { display: block; color: var(--dim); font-size: 11px; margin-top: 1px; font-weight: 400; }
+  .grid2 > button.on small { color: #2b271c; }
+
+  label.sl {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 6px;
+    margin: 7px 0 2px;
+    color: var(--dim);
+    font-size: 12px;
+  }
+  label.sl b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  input[type=range] {
+    width: 100%;
+    max-width: 100%;
+    margin: 2px 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  select, input[type=file] {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    padding: 6px 8px;
+    font: inherit;
+  }
+  .chk {
+    display: flex;
+    gap: 7px;
+    align-items: center;
+    margin: 5px 0;
+    font-size: 12.5px;
+  }
+  .chk input[type=checkbox] { accent-color: var(--accent); flex: none; width: 15px; height: 15px; cursor: pointer; }
+  .chk label { cursor: pointer; }
+
+  /* Audio header bar & level meter */
+  .audio-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--line);
+  }
+  .audio-actions { display: flex; gap: 6px; align-items: stretch; }
+  .audio-actions #start { flex: 1.5; }
+  .audio-actions #stopAll, .audio-actions #silence { flex: 1; font-size: 12px; padding: 7px 6px; }
+  .meter-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--dim);
+    font-variant-numeric: tabular-nums;
+  }
+  .meter-track {
+    flex: 1;
+    height: 6px;
+    background: #101216;
+    border: 1px solid var(--line);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  #meterFill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #3fb977 0%, #e8c268 76%, #f06565 100%);
+    transition: width 60ms linear;
+  }
+  #meterClip {
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    background: var(--danger);
+    color: #fff;
+  }
+
+  /* Inline errors */
+  .err {
+    background: rgba(240, 101, 101, .14);
+    border: 1px solid rgba(240, 101, 101, .5);
+    color: #ffc7c7;
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 12px;
+    margin: 4px 0;
+    line-height: 1.35;
+  }
+
+  /* Spectrum canvas */
+  .spec-wrap { display: flex; flex-direction: column; gap: 3px; }
+  .spec-hdr {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 11px;
+    color: var(--dim);
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    font-weight: 600;
+  }
+  #spec {
+    width: 100%;
+    height: 82px;
+    background: #0f1115;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    display: block;
+  }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    gap: 4px;
+    background: #14171c;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 3px;
+  }
+  .tabs button {
+    flex: 1;
+    border: none;
+    background: transparent;
+    color: var(--dim);
+    padding: 6px 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    border-radius: 6px;
+  }
+  .tabs button[aria-selected="true"] {
+    background: var(--surface-hi);
+    color: var(--text);
+  }
+  .tab-pane { display: flex; flex-direction: column; gap: 4px; }
+
+  /* Segmented control */
+  .seg {
+    display: flex;
+    gap: 3px;
+    background: #14171c;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    padding: 2px;
+    margin: 5px 0;
+  }
+  .seg button {
+    flex: 1;
+    border: none;
+    background: transparent;
+    color: var(--dim);
+    padding: 5px 6px;
+    font-size: 11.5px;
+    border-radius: 5px;
+  }
+  .seg button.on {
+    background: var(--accent);
+    color: #15171b;
+    font-weight: 600;
+  }
+
+  /* Loudness map dB legend */
+  .legend { margin: 4px 0 6px; }
+  .legend-bar {
+    height: 10px;
+    border-radius: 4px;
+    border: 1px solid var(--line);
+    background: linear-gradient(90deg, #000004, #420a68, #932667, #dd513a, #fca50a, #fcffa4);
+  }
+  .legend-bar.signed {
+    background: linear-gradient(90deg, #2b6cb0 0%, #63b3ed 28%, #1a1d24 50%, #f6ad55 72%, #e53e3e 100%);
+  }
+  .legend-ticks {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--dim);
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Modes table */
+  #modes {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  #modes th {
+    text-align: left;
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    color: var(--dim);
+    padding: 4px 4px;
+    border-bottom: 1px solid var(--line);
+    font-weight: 600;
+  }
+  #modes td {
+    padding: 4px 4px;
+    border-bottom: 1px solid rgba(48, 54, 66, .7);
+  }
+  #modes tbody tr { cursor: pointer; }
+  #modes tbody tr:hover td, #modes tbody tr:focus-visible td { background: var(--surface-hi); }
+  #modes tbody tr.near td { color: var(--accent); font-weight: 600; }
+  #modes tbody tr.sel td:first-child::after { content: "▸"; margin-left: 2px; color: var(--accent); }
+
+  /* 3D viewport overlays */
+  #statusBox {
+    position: absolute;
+    left: 12px;
+    top: 10px;
+    max-width: calc(100% - 24px);
+    background: rgba(20, 22, 26, .9);
+    border: 1px solid var(--line);
+    padding: 8px 11px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    z-index: 10;
+  }
+  #loadBar {
+    width: 220px;
+    max-width: 100%;
+    height: 6px;
+    background: #252a33;
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  #loadFill {
+    height: 100%;
+    width: 0%;
+    background: var(--accent);
+    transition: width 80ms linear;
+  }
+  #tierBadge {
+    position: absolute;
+    right: 12px;
+    top: 10px;
+    background: rgba(20, 22, 26, .85);
+    border: 1px solid var(--line);
+    color: var(--dim);
+    padding: 5px 9px;
+    border-radius: 99px;
+    font-size: 11.5px;
+    pointer-events: none;
+    z-index: 9;
+  }
+  #hint {
+    position: absolute;
+    left: 12px;
+    bottom: 10px;
+    max-width: calc(100% - 24px);
+    color: var(--dim);
+    font-size: 11.5px;
+    background: rgba(20, 22, 26, .78);
+    padding: 4px 9px;
+    border-radius: 7px;
+    pointer-events: none;
+    z-index: 8;
+  }
+  #webglFallback {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    text-align: center;
+    background: var(--bg);
+    color: var(--text);
+    z-index: 20;
+  }
+  #webglFallback .card {
+    max-width: 380px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 18px;
+  }
+
+  details.credits {
+    margin-top: 8px;
+    border-top: 1px solid var(--line);
+    padding-top: 8px;
+  }
+  details.credits summary {
+    cursor: pointer;
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    color: var(--dim);
+    font-weight: 600;
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .hide { display: none !important; }
+
+  /* Mobile & narrow tablet stacked layout */
+  @media (max-width: 820px) {
+    #app { flex-direction: column; height: 100dvh; }
+    #view { flex: none; height: 46dvh; min-height: 200px; width: 100%; }
+    #panel {
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      border-left: none;
+      border-top: 1px solid var(--line);
+      padding: 10px 12px 24px;
+    }
+    #hint { font-size: 11px; left: 8px; bottom: 8px; max-width: calc(100% - 16px); }
+    #statusBox { left: 8px; top: 8px; max-width: calc(100% - 16px); }
+    #tierBadge { right: 8px; top: 8px; font-size: 11px; }
+  }
+  @media (max-width: 400px) {
+    body { font-size: 13px; }
+    #panel { padding: 8px 10px 22px; }
+    .audio-actions { flex-wrap: wrap; }
+    .audio-actions #start { flex: 1 1 100%; }
+    .grid2 { grid-template-columns: 1fr; }
+  }
 </style>
 <script type="importmap">
 { "imports": { "three": "./lib/three.module.js", "three/addons/": "./lib/addons/" } }
@@ -45,95 +513,212 @@
 <body>
 <div id="app">
   <div id="view">
-    <div id="status">Loading…</div>
-    <div id="hint">Mouse: rotate. Wheel: zoom. Right button: pan. Arrows at a ball: move it.</div>
-  </div>
-  <div id="panel">
-    <h1>Sudama cave: sound model</h1>
-    <p class="note">Low frequencies (up to 250 Hz) are computed from the 3D scan and tuned to the measurements by M. Chevalier. High frequencies are an estimate from the measured decay times. <a href="../index.html">Read the findings</a>.</p>
-
-    <button id="start" class="big" disabled>Turn sound on</button>
-
-    <h2>What to move</h2>
-    <div class="row">
-      <button id="pickSrc" class="on"><span class="dot" style="background:var(--src)"></span>Source</button>
-      <button id="pickLis"><span class="dot" style="background:var(--lis)"></span>Listener</button>
+    <div id="statusBox" role="status" aria-live="polite">
+      <div id="statusText">Loading cave model…</div>
+      <div id="loadBar" aria-hidden="true"><div id="loadFill"></div></div>
+      <button id="retryBtn" class="sm hide" type="button">Retry loading</button>
     </div>
-    <div class="row">
-      <button id="lisHall">Listener to hall</button>
-      <button id="lisDome">Listener to round room</button>
-    </div>
-    <div class="row">
-      <button id="srcHall">Source to hall</button>
-      <button id="srcDome">Source to round room</button>
-    </div>
-    <p class="note" id="where"></p>
-
-    <h2>Sound</h2>
-    <select id="sound">
-      <option value="voice">Voice (sings one note)</option>
-      <option value="tone">Pure tone</option>
-      <option value="clap">Clap</option>
-      <option value="drum">Drum</option>
-      <option value="file">Your own file</option>
-      <option value="mic">Microphone</option>
-    </select>
-
-    <div id="ui-voice">
-      <label class="sl">Voice pitch: <b id="pitchVal"></b></label>
-      <input id="pitch" type="range" min="0" max="1" step="0.001" value="0.33">
-      <div class="row">
-        <select id="vowel" style="flex:1">
-          <option value="a">Vowel "a"</option>
-          <option value="o">Vowel "o"</option>
-          <option value="u">Vowel "u"</option>
-          <option value="i">Vowel "i"</option>
-        </select>
+    <div id="tierBadge" class="hide" role="status" aria-live="polite"></div>
+    <div id="hint">Drag: rotate · Wheel: zoom · Right-drag: pan · Click a sphere or arrows to move</div>
+    <div id="webglFallback" class="hide" role="alert">
+      <div class="card">
+        <h2 style="margin-top:0;color:var(--text)">3D view unavailable</h2>
+        <p class="note" id="webglFallbackMsg">Your browser could not start WebGL. Audio controls and resonance tables remain available if data loaded.</p>
       </div>
-      <div class="row"><button id="sing">Sing</button></div>
     </div>
-    <div id="ui-tone" class="hide">
-      <label class="sl">Tone frequency: <b id="toneVal"></b></label>
-      <input id="tone" type="range" min="0" max="1" step="0.0005" value="0.28">
-      <div class="row"><button id="tonePlay">Tone on</button><button id="toneSnap">Go to nearest resonance</button></div>
-    </div>
-    <div id="ui-clap" class="hide"><div class="row"><button id="clap">Clap</button></div></div>
-    <div id="ui-drum" class="hide"><div class="row"><button id="drum">Hit</button></div></div>
-    <div id="ui-file" class="hide">
-      <input id="file" type="file" accept="audio/*">
-      <div class="row"><button id="filePlay" disabled>Play</button><button id="fileStop" disabled>Stop</button></div>
-      <div class="chk"><input id="fileLoop" type="checkbox"><label for="fileLoop">Repeat</label></div>
-    </div>
-    <div id="ui-mic" class="hide">
-      <p class="note">Use headphones. With speakers the sound feeds back into the microphone and starts to howl.</p>
-      <div class="row"><button id="mic">Turn microphone on</button></div>
-    </div>
-
-    <label class="sl">Volume: <b id="volVal"></b></label>
-    <input id="vol" type="range" min="0" max="1" step="0.005" value="0.5">
-    <div class="chk"><input id="dry" type="checkbox"><label for="dry">Compare: the same sound without the cave</label></div>
-    <div class="row"><button id="silence">Silence the echo</button></div>
-
-    <h2>Conditions</h2>
-    <label class="sl">Air temperature: <b id="tempVal"></b></label>
-    <input id="temp" type="range" min="5" max="40" step="0.5" value="21.5">
-
-    <h2>Loudness map</h2>
-    <div class="chk"><input id="map" type="checkbox" checked><label for="map">Show where the sound is loud (at listener height)</label></div>
-    <label class="sl">Map frequency: <b id="mapVal"></b></label>
-    <input id="mapf" type="range" min="0" max="1" step="0.0005" value="0.28">
-    <p class="note">Yellow and red: loud. Blue: quiet. The map shows the steady sound from the source at this frequency.</p>
-
-    <h2>Nearest resonances</h2>
-    <table id="modes"></table>
-    <p class="note">★ = resonance measured by M. Chevalier (frequency and decay come from his report). Click a row to use that frequency.</p>
-
-    <h2>Output spectrum (20–2000 Hz)</h2>
-    <canvas id="spec" width="616" height="180"></canvas>
-
-    <h2>Credits</h2>
-    <p class="note">3D scan of the cave: <a href="https://sketchfab.com/3d-models/none-ba8533c124aa44f7a73a8b3bc42fd05b">"Sudama"</a> by Benjamin Biard (dbscans) on Sketchfab, licence CC BY-NC-SA 4.0. The mesh was reduced and the resonances were computed from it. Measured resonances and decay times: acoustic report by Marc Chevalier for Jayan Films (2023). This is a model, not a recording of the real cave.</p>
   </div>
+
+  <aside id="panel" aria-label="Cave sound model controls">
+    <div>
+      <h1>Sudama cave: sound model</h1>
+      <p class="note" style="margin-bottom:0">Modal physics up to 250 Hz calibrated to M. Chevalier's measurements + coupled-room HF reverb. <a href="../index.html">Read the findings</a>.</p>
+    </div>
+
+    <div class="audio-bar">
+      <div class="audio-actions">
+        <button id="start" class="big" type="button" disabled aria-pressed="false">Turn sound on</button>
+        <button id="stopAll" type="button" disabled title="Stop active source (Esc)">Stop</button>
+        <button id="silence" type="button" disabled title="Fade out cave echo (Esc)">Silence</button>
+      </div>
+      <div class="meter-wrap" aria-label="Audio output level">
+        <span>Level</span>
+        <div class="meter-track"><div id="meterFill"></div></div>
+        <span id="meterDb">-∞ dB</span>
+        <span id="meterClip" class="hide" role="status">CLIP</span>
+      </div>
+      <div id="audioErr" class="err hide" role="alert" aria-live="polite"></div>
+    </div>
+
+    <div class="spec-wrap">
+      <div class="spec-hdr">
+        <span>Output spectrum (20–2000 Hz)</span>
+        <span id="specInfo">Ready</span>
+      </div>
+      <canvas id="spec" aria-label="Live output audio spectrum from 20 to 2000 Hz with room resonance markers"></canvas>
+    </div>
+
+    <div class="tabs" role="tablist" aria-label="Control sections">
+      <button id="tabBtnPlay" type="button" role="tab" aria-selected="true" aria-controls="tabPlay">Play &amp; Presets</button>
+      <button id="tabBtnMap" type="button" role="tab" aria-selected="false" aria-controls="tabMap">Map &amp; Modes</button>
+    </div>
+
+    <div id="tabPlay" class="tab-pane" role="tabpanel" aria-labelledby="tabBtnPlay">
+      <h2>Guided acoustic demos</h2>
+      <div class="grid2">
+        <button id="presetHall34" type="button">34.5 Hz Hall mode<small>Strongest hall standing wave</small></button>
+        <button id="presetDome60" type="button">59.7 Hz Dome 46s ring<small>Round-room granite bell</small></button>
+        <button id="presetCouple" type="button">Hall → Dome coupling<small>Doorway acoustic transfer</small></button>
+        <button id="presetNode" type="button">Node vs Antinode<small>Quiet pressure null in hall</small></button>
+      </div>
+
+      <h2>Sound source</h2>
+      <label class="sr-only" for="sound">Sound source</label>
+      <select id="sound">
+        <option value="voice">Voice (sings one note)</option>
+        <option value="tone">Pure tone</option>
+        <option value="clap">Hand clap</option>
+        <option value="balloon">Balloon pop (low-freq impulse)</option>
+        <option value="drum">Drum hit</option>
+        <option value="sweep">Log sweep (15–250 Hz)</option>
+        <option value="file">Your own audio file</option>
+        <option value="mic">Microphone</option>
+      </select>
+
+      <div id="ui-voice">
+        <label class="sl" for="pitch"><span>Voice pitch</span><b id="pitchVal">110 Hz</b></label>
+        <input id="pitch" type="range" min="0" max="1" step="0.001" value="0.484">
+        <div class="row">
+          <label class="sr-only" for="vowel">Vowel sound</label>
+          <select id="vowel" style="flex:1">
+            <option value="a">Vowel "a"</option>
+            <option value="o">Vowel "o"</option>
+            <option value="u">Vowel "u"</option>
+            <option value="i">Vowel "i"</option>
+          </select>
+          <button id="sing" type="button" aria-pressed="false" style="flex:1">Sing</button>
+        </div>
+        <div class="chk"><input id="vibrato" type="checkbox" checked><label for="vibrato">Natural voice vibrato</label></div>
+      </div>
+
+      <div id="ui-tone" class="hide">
+        <label class="sl" for="tone"><span>Tone frequency</span><b id="toneVal">34.5 Hz</b></label>
+        <input id="tone" type="range" min="0" max="1" step="0.0005" value="0.28">
+        <div class="row">
+          <button id="tonePlay" type="button" aria-pressed="false">Tone on</button>
+          <button id="toneSnap" type="button">Nearest resonance</button>
+        </div>
+      </div>
+
+      <div id="ui-clap" class="hide">
+        <div class="row"><button id="clap" type="button">Clap</button></div>
+      </div>
+
+      <div id="ui-balloon" class="hide">
+        <div class="row"><button id="balloon" type="button">Pop balloon</button></div>
+        <p class="note">Broadband N-wave pulse down to 18 Hz, similar to Chevalier's field impulse tests.</p>
+      </div>
+
+      <div id="ui-drum" class="hide">
+        <div class="row"><button id="drum" type="button">Hit drum</button></div>
+      </div>
+
+      <div id="ui-sweep" class="hide">
+        <div class="row"><button id="sweepBtn" type="button" aria-pressed="false">Start sweep (15–250 Hz)</button></div>
+        <p class="note" id="sweepNote">Smooth 12 s logarithmic sweep that excites cave resonances one by one.</p>
+      </div>
+
+      <div id="ui-file" class="hide">
+        <label class="sl" for="file"><span>Choose audio file</span><b id="fileName">None</b></label>
+        <input id="file" type="file" accept="audio/*">
+        <div class="row">
+          <button id="filePlay" type="button" disabled aria-pressed="false">Play</button>
+        </div>
+        <div class="chk"><input id="fileLoop" type="checkbox"><label for="fileLoop">Repeat</label></div>
+        <div id="fileErr" class="err hide" role="status" aria-live="polite"></div>
+      </div>
+
+      <div id="ui-mic" class="hide">
+        <p class="note">Use headphones to avoid speaker feedback howling.</p>
+        <div class="row"><button id="mic" type="button" aria-pressed="false">Turn microphone on</button></div>
+        <label class="sl" for="micTrim"><span>Mic input trim</span><b id="micTrimVal">0 dB</b></label>
+        <input id="micTrim" type="range" min="-24" max="12" step="1" value="0">
+        <div class="chk"><input id="micHpf" type="checkbox" checked><label for="micHpf">20 Hz rumble high-pass filter</label></div>
+        <div class="chk"><input id="micAec" type="checkbox"><label for="micAec">Echo cancellation (AEC)</label></div>
+        <div id="micErr" class="err hide" role="status" aria-live="polite"></div>
+      </div>
+
+      <h2>Mix &amp; air</h2>
+      <label class="sl" for="vol"><span>Volume</span><b id="volVal">50%</b></label>
+      <input id="vol" type="range" min="0" max="1" step="0.005" value="0.5">
+      <div class="chk"><input id="dry" type="checkbox"><label for="dry">Compare: dry sound without the cave</label></div>
+      <label class="sl" for="temp"><span>Air temperature</span><b id="tempVal">21.5 °C</b></label>
+      <input id="temp" type="range" min="5" max="40" step="0.5" value="21.5">
+
+      <h2>Positions &amp; camera</h2>
+      <div class="row">
+        <button id="pickSrc" class="pick-btn pick-src on" type="button" aria-pressed="true"><span class="dot" style="background:var(--src)"></span>Source (S)</button>
+        <button id="pickLis" class="pick-btn pick-lis" type="button" aria-pressed="false"><span class="dot" style="background:var(--lis)"></span>Listener (L)</button>
+      </div>
+      <div class="row">
+        <button id="srcHall" class="sm" type="button">Src → Hall</button>
+        <button id="srcDome" class="sm" type="button">Src → Dome</button>
+        <button id="lisHall" class="sm" type="button">Lis → Hall</button>
+        <button id="lisDome" class="sm" type="button">Lis → Dome</button>
+      </div>
+      <p class="note" id="where" role="status" aria-live="polite"></p>
+      <div class="row">
+        <button id="camOverview" class="sm" type="button">Overview</button>
+        <button id="camTop" class="sm" type="button">Top plan</button>
+        <button id="camHall" class="sm" type="button">In hall</button>
+        <button id="camDome" class="sm" type="button">In dome</button>
+      </div>
+      <div class="chk"><input id="labelsToggle" type="checkbox" checked><label for="labelsToggle">Show 3D room &amp; marker labels</label></div>
+    </div>
+
+    <div id="tabMap" class="tab-pane hide" role="tabpanel" aria-labelledby="tabBtnMap">
+      <h2>Loudness map</h2>
+      <div class="chk"><input id="map" type="checkbox" checked><label for="map">Show slice at listener height</label></div>
+      <div class="seg" role="group" aria-label="Map display mode">
+        <button id="mapModeForced" class="on" type="button" aria-pressed="true">Forced response</button>
+        <button id="mapModeMag" type="button" aria-pressed="false">Mode |ψ|</button>
+        <button id="mapModeSigned" type="button" aria-pressed="false">Mode ±ψ</button>
+      </div>
+      <label class="sl" for="mapf"><span>Map frequency</span><b id="mapVal">34.5 Hz</b></label>
+      <input id="mapf" type="range" min="0" max="1" step="0.0005" value="0.28">
+      <div class="row">
+        <button id="mapListen" class="sm" type="button" aria-pressed="false">Hear this frequency</button>
+      </div>
+      <div class="legend" id="mapLegend" aria-hidden="true">
+        <div class="legend-bar" id="mapLegendBar"></div>
+        <div class="legend-ticks">
+          <span id="mapLegendMin">-36 dB</span>
+          <span id="mapLegendMid">-18 dB</span>
+          <span id="mapLegendMax">0 dB (loudest)</span>
+        </div>
+      </div>
+      <p class="note" id="mapNote">Steady sound field from the source at this frequency (Inferno colorblind-safe scale).</p>
+
+      <h2>Nearest resonances</h2>
+      <table id="modes">
+        <thead>
+          <tr>
+            <th scope="col" title="Measured by M. Chevalier">★</th>
+            <th scope="col">Freq</th>
+            <th scope="col">Decay</th>
+            <th scope="col">Room</th>
+          </tr>
+        </thead>
+        <tbody id="modesBody"></tbody>
+      </table>
+      <p class="note">★ = measured by M. Chevalier. Click or press Enter on any row to inspect &amp; hear that resonance.</p>
+    </div>
+
+    <details class="credits">
+      <summary>Credits &amp; shortcuts</summary>
+      <p class="note">Shortcuts: <b>M</b> mute/unmute, <b>Esc</b> stop &amp; silence, <b>S</b>/<b>L</b> select Source or Listener.</p>
+      <p class="note">3D scan: <a href="https://sketchfab.com/3d-models/none-ba8533c124aa44f7a73a8b3bc42fd05b">"Sudama"</a> by Benjamin Biard (dbscans), CC BY-NC-SA 4.0. Measurements: acoustic report by Marc Chevalier for Jayan Films (2023). Acoustic simulation, not a recording.</p>
+    </details>
+  </aside>
 </div>
 <script type="module" src="./app.js"></script>
 </body>

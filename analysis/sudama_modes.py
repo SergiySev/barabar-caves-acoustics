@@ -11,6 +11,9 @@ V,F=load(root,'sudama'); Vr=np.load(os.path.join(root,'sudama','V_rot.npy'))
 roi=[-6.8,10.4,-0.2,4.5,-3.45,4.7]
 fluid,loose,dirich,touch=modes.chamber(Vr,F,roi,(0,1.5,1.5),h,[],(2,'min'))
 mask=loose if (len(sys.argv)>5 and sys.argv[5]=='loose') else fluid
+raw_cells=int(mask.sum())
+mask=modes.prune_crevices(mask)
+print('pruned crevice voxels',raw_cells-int(mask.sum()))
 print('tight vol',fluid.sum()*h**3,'loose vol',loose.sum()*h**3)
 print('cells',mask.sum(),'volume',mask.sum()*h**3,'shape',mask.shape,flush=True)
 idx=-np.ones(mask.shape,dtype=np.int64); n=int(mask.sum()); idx[mask]=np.arange(n)

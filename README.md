@@ -48,7 +48,7 @@ python3 -m http.server 8765
 
 Then open <http://localhost:8765/> for the findings and <http://localhost:8765/viewer/> for the sound model.
 
-The sound model loads about 110 MB of data. Use headphones or speakers with good bass. Most of what happens is below 100 Hz.
+The sound model loads about 10.6 MB of compact data in total (~2.6 MB on initial load to unlock the 3D scene and all resonances up to 100 Hz, then streaming 100–250 Hz in the background). Use headphones or speakers with good bass. Most of what happens is below 100 Hz.
 
 ## How to repeat the calculations
 
@@ -79,8 +79,8 @@ These scripts need the 3D scans (see the next section). `<scans>` is the folder 
 | `analysis/doors.py <scans>` | Measures the doors. |
 | `analysis/run_modes.py <scans> 0.1` | Computes the lowest resonances of every cave, door closed and door open. |
 | `analysis/sudama_modes.py <scans> 0.125 1150 modes.npz loose` | Computes 1150 resonances of Sudama. Needs about 16 GB of memory. |
-| `analysis/export_mesh.py <scans> sudama viewer/data` | Writes the mesh for the sound model. |
-| `analysis/export_modes.py modes.npz viewer/data` | Tunes the resonances to the measured ones and writes them for the sound model. |
+| `analysis/export_mesh.py <scans> sudama viewer/data` | Writes the compact quantized mesh, 2048 px texture, and mesh metadata for the sound model. |
+| `analysis/export_modes.py modes.npz viewer/data` | Tunes the resonances to the measured ones and writes the compact v2 tiered mode files for the sound model. |
 
 ## Data that is not in this repository
 
