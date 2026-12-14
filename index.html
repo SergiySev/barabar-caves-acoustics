@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barabar caves: what the measurements say</title>
+<meta name="description" content="An independent re-check of the published measurements of the Barabar and Nagarjuni rock-cut caves (Bihar, India): sound, sizes, doors, wall lean, site and sun.">
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f9; --surface-1: #ffffff; --text-primary: #191919; --text-secondary: #666666;
+    --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
+    --series-1: #257de0; --series-2: #f47230; --series-3: #00b894;
+    --link: #1757ac; --mark: #fff4d6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #0b0b0b; --surface-1: #191919; --text-primary: #efefef; --text-secondary: #9c9c9c;
+      --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+      --series-1: #338ced; --series-2: #e76624; --series-3: #00a888;
+      --link: #84b9f3; --mark: #3a3216;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--page); color: var(--text-primary);
+         font: 17px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 780px; margin: 0 auto; padding: 40px 20px 80px; }
+  h1 { font-size: 34px; line-height: 1.15; margin: 0 0 10px; letter-spacing: -0.01em; }
+  h2 { font-size: 24px; line-height: 1.25; margin: 56px 0 10px; padding-top: 8px; }
+  h3 { font-size: 18px; margin: 30px 0 6px; }
+  p { margin: 10px 0; }
+  a { color: var(--link); }
+  .lead { font-size: 19px; color: var(--text-secondary); margin: 0 0 14px; }
+  .by { font-size: 14px; color: var(--text-secondary); border-top: 1px solid var(--border); padding-top: 12px; margin-top: 18px; }
+  .note { font-size: 14.5px; color: var(--text-secondary); }
+  ul { padding-left: 22px; margin: 8px 0; }
+  li { margin: 5px 0; }
+  li > b:first-child, p > b:first-child { font-weight: 650; }
+  nav { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 12px 18px; margin: 26px 0; font-size: 15px; }
+  nav ol { margin: 4px 0; padding-left: 22px; columns: 2; column-gap: 28px; }
+  @media (max-width: 560px) { nav ol { columns: 1; } h1 { font-size: 28px; } }
+  .box { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 14px 18px; margin: 18px 0; }
+  .box.key { border-left: 4px solid var(--series-1); }
+  .box.warn { background: var(--mark); }
+  .tw { overflow-x: auto; margin: 14px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--grid); vertical-align: top; }
+  th { color: var(--text-secondary); font-weight: 600; font-size: 13px; }
+  td.n, th.n { text-align: right; padding-right: 14px; }
+  code { font: 14px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--surface-1); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; }
+  /* charts */
+  .viz-root { position: relative; background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px 10px; margin: 18px 0; }
+  .viz-root h4 { margin: 0; font-size: 16px; }
+  .viz-root .sub { margin: 2px 0 8px; font-size: 13.5px; color: var(--text-secondary); }
+  .viz-root .plot { overflow-x: auto; }
+  .viz-root svg { display: block; width: 100%; min-width: 600px; height: auto; overflow: visible; }
+  .viz-root text { font: 12px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--text-secondary); font-variant-numeric: tabular-nums; }
+  .viz-root text.strong { fill: var(--text-primary); }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--text-secondary); margin: 0 0 6px; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .tip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px;
+         box-shadow: 0 4px 16px rgba(0,0,0,.14); padding: 7px 10px; font-size: 13px; line-height: 1.4; max-width: 260px; z-index: 5; display: none; }
+  .tip b { font-weight: 650; }
+  .tip .k { display: inline-block; width: 12px; height: 2px; margin-right: 6px; vertical-align: middle; }
+  details { margin: 8px 0 4px; font-size: 13.5px; }
+  details summary { cursor: pointer; color: var(--text-secondary); }
+  details table { font-size: 13px; margin-top: 6px; }
+  .hit { fill: transparent; cursor: default; }
+  .hit:focus { outline: none; }
+  footer { font-size: 14px; color: var(--text-secondary); border-top: 1px solid var(--border); margin-top: 60px; padding-top: 16px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Barabar caves: what the measurements say</h1>
+<p class="lead">An independent re-check of the published measurements of the Barabar and Nagarjuni rock-cut caves in Bihar, India (3rd century BCE). It covers sound, sizes, doors, the lean of the walls, the site and the sun.</p>
+<p class="by">By <a href="https://github.com/SergiySev">SergiySev</a>, December 2026.
+The calculations were made with the help of Claude, an AI model by Anthropic. No independent expert has checked them. Code and data: <a href="https://github.com/SergiySev/barabar-caves-acoustics">github.com/SergiySev/barabar-caves-acoustics</a>.
+You can also <a href="./viewer/">open the 3D sound model of the Sudama cave</a>.</p>
+
+<div class="box key">
+<h3 style="margin-top:2px">In short</h3>
+<ul>
+  <li><b>The sound is explained by the shape.</b> Resonances computed from phone 3D scans match the measured ones within 0.1 to 0.6 Hz. Hard walls and geometry are enough.</li>
+  <li><b>The shared 34.4 Hz is real, but it comes from a shared unit of length.</b> It is not a sign of acoustic tuning. Twin caves with the same plan sound different.</li>
+  <li><b>All plan sizes are whole multiples of 0.849 m.</b> Laser data confirm a unit that Harry Falk and R. Balasubramaniam found earlier with tape measurements.</li>
+  <li><b>Every door is the same.</b> About 1.83 m high and 0.87 m wide at the sill, whatever the size of the cave.</li>
+  <li><b>The 3-degree lean of the walls copies a timber hut.</b> James Fergusson predicted this lean in 1880. The laser scans confirm his prediction in detail.</li>
+  <li><b>The long ring was most likely not designed.</b> Dense rock, a closed shape and a small door give it. The mirror polish adds little to it.</li>
+  <li><b>The doors do not face sunrise or sunset</b> on any day of the year.</li>
+  <li><b>Nothing here needs unknown technology.</b> A rough estimate for the cutting work is 30 stonecutters for 7 to 9 years.</li>
+</ul>
+</div>
+
+<nav>
+<b>Contents</b>
+<ol>
+  <li><a href="#sources">Sources and method</a></li>
+  <li><a href="#sound">Sound</a></li>
+  <li><a href="#ring">What keeps the ring</a></li>
+  <li><a href="#unit">The unit of length</a></li>
+  <li><a href="#doors">Doors</a></li>
+  <li><a href="#lean">Why the walls lean</a></li>
+  <li><a href="#site">Site and sun</a></li>
+  <li><a href="#work">Work and polish</a></li>
+  <li><a href="#claims">Claims that do not hold</a></li>
+  <li><a href="#open">Open questions</a></li>
+  <li><a href="#limits">Limits and corrections</a></li>
+  <li><a href="#refs">Credits and references</a></li>
+</ol>
+</nav>
+
+<h2 id="sources">1. Sources and method</h2>
+<p>The seven caves were cut into granite under the Maurya kings Ashoka and Dasaratha. Inscriptions give them to the Ajivika ascetics. The inside walls are polished like a mirror. The caves are known for a very long echo.</p>
+<p>This page does not report new field work. It re-checks numbers that others measured.</p>
+<ul>
+  <li><b>Reports made for the film project BAM (Jayan Films).</b> A geometry study by the firm AGP, a study by the surveyor Lazime (laser scans from 2017), an acoustic study by Marc Chevalier (balloon bursts on 11 and 12 March 2020), a study by the stonecutter Gilbert Margueritte, and 74 sheets of surface roughness. These reports are sold by the film makers and are not copied here. Only single numbers are quoted.</li>
+  <li><b>3D phone scans</b> of the caves by Benjamin Biard, published on Sketchfab.</li>
+  <li><b>Older literature:</b> Fergusson and Burgess (1880), Falk (2008), Balasubramaniam (2009), Danino (2015).</li>
+</ul>
+<p>What was done here:</p>
+<ul>
+  <li><b>Resonances.</b> Each scan was turned into a grid of small cubes (10 to 12.5 cm). The resonances of the air inside were then computed with a finite-difference solver. The solver was tested on a simple box, where the exact answer is known. It matched to 0.01 Hz.</li>
+  <li><b>Statistics.</b> Chance was tested with random data, for the shared frequency and for the unit of length.</li>
+  <li><b>Loss budget.</b> The measured decay times were split into three parts: walls, open door and air.</li>
+  <li><b>Sun.</b> The position of the sun was computed for the year 250 BCE and for each door.</li>
+</ul>
+<p class="note">All scripts are in the folder <code>analysis/</code> of the repository.</p>
+
+<h2 id="sound">2. Sound</h2>
+<h3>Computed and measured resonances agree</h3>
+<p>The table compares the lowest resonances. "Computed" comes from the phone scans. "Measured" comes from the Chevalier report. Both are for air at 21.5 °C.</p>
+<div class="tw"><table>
+<tr><th>Cave</th><th>Computed (Hz)</th><th>Measured (Hz)</th></tr>
+<tr><td>Karan Chopar</td><td>17.3 · 34.3 · 44.2 · 47.2 · 51.3</td><td>17.2 · 34.4 · 44.1 · 47.0 · 51.2</td></tr>
+<tr><td>Gopika</td><td>14.7 · 28.5 · 34.4 · 39.0 · 41.3 · 47.5</td><td>14.7 · 28.6 · 34.4 · 39.2 · 41.5 · 47.5</td></tr>
+<tr><td>Sudama, hall</td><td>18.2 · 31.2 · 34.7 · 35.5 · 37.5</td><td>18.1 · 31.4 · 34.5 · 35.5 · 37.7</td></tr>
+<tr><td>Vapiyaka</td><td>33.2 (door closed) to 35.3 (door open)</td><td>34.4</td></tr>
+<tr><td>Vadathika</td><td>37.7 (door closed) to 39.8 (door open)</td><td>38.1</td></tr>
+</table></div>
+<p>So the sound has no hidden cause. Shape and hard walls explain every measured frequency. The granite needs no special property.</p>
+
+<h3>The shared 34.4 Hz</h3>
+<p>Four of the five measured caves have a resonance at 34.4 or 34.5 Hz. This is the best known "mystery" of the site. Three things can be said about it.</p>
+<ul>
+  <li><b>It is not pure chance.</b> In 200,000 random sets of five caves, four of them share a frequency within 0.1 to 0.2 Hz in only 0.01 to 0.2 % of the sets.</li>
+  <li><b>It is not the same kind of resonance.</b> In Vapiyaka it is the lowest resonance along the length. In Karan Chopar it is the second one along the length. In Gopika it comes from the width and the vault. The lowest resonances of the five rooms are all different: 14.7, 17.2, 18.1, 34.4 and 38.1 Hz. The Chevalier report says this too.</li>
+  <li><b>The cause is a shared unit of length.</b> Karan Chopar is 12 units long and Vapiyaka is 6 units long (see <a href="#unit">section 4</a>). A room twice as long has its second resonance where the short room has its first.</li>
+</ul>
+<p>Other facts speak against tuning on purpose:</p>
+<ul>
+  <li><b>The twin caves differ.</b> Vapiyaka and Vadathika have the same plan size, 5.14 by 3.43 m. But one has a flat end and the other a round end. They sound at 34.4 and 38.1 Hz.</li>
+  <li><b>The door matters more than the claimed precision.</b> In Vapiyaka the computed value moves by 2 Hz between a closed and an open doorway. The match is claimed to 0.1 Hz.</li>
+  <li><b>So does the temperature.</b> One degree moves 34.4 Hz by 0.06 Hz. The temperature was not recorded during the measurements.</li>
+  <li><b>A voice cannot sing 34.4 Hz.</b> Normal male singing stops near 65 to 80 Hz. Some throat-singing styles go down to 55 to 65 Hz. That reaches strong resonances of the round room of Sudama, but not 34.4 Hz.</li>
+</ul>
+
+<h2 id="ring">3. What keeps the ring</h2>
+<p>Low notes ring for a very long time in these caves. In the round room of Sudama one resonance near 60 Hz takes about 45 seconds to fade. Was this wanted? The measured decay times can be split into three losses.</p>
+
+<div class="viz-root" id="c-loss">
+  <h4>Where the sound energy goes</h4>
+  <p class="sub">Share of the total loss, mean of the six measured rooms, by frequency band. Air at 21.5 °C and 50 % humidity (assumed).</p>
+  <div class="legend"><span><i style="background:var(--series-1)"></i>Open door</span><span><i style="background:var(--series-2)"></i>Air</span><span><i style="background:var(--series-3)"></i>Walls, floor and vault</span></div>
+  <svg viewBox="0 0 720 300" role="img" aria-label="Stacked columns: share of sound loss by door, air and walls for frequency bands from 630 to 6300 hertz"></svg>
+  <div class="tip"></div>
+  <details><summary>Data table</summary><div class="tw"></div></details>
+</div>
+
+<ul>
+  <li><b>Low notes, below 250 Hz.</b> Almost nothing takes the sound away. The whole loss is smaller than a fully open door would give. If all of it is put on the walls, they absorb 0.4 to 1 %. The physical limit for any hard, smooth wall in air is 0.1 to 0.3 %.</li>
+  <li><b>Middle range, 600 to 2000 Hz.</b> The open door gives about half of the loss, or more.</li>
+  <li><b>High notes, above 4000 Hz.</b> The air gives most of the loss.</li>
+</ul>
+<p>What follows from this:</p>
+<ul>
+  <li><b>The ring is kept by dense rock, a closed shape and a small door.</b> Any room like this rings for a long time.</li>
+  <li><b>The polish adds little.</b> A rough estimate for the Sudama hall without polish is 5 seconds of decay instead of 6 at 1000 Hz. This is an estimate. Nobody has measured an unpolished Barabar cave.</li>
+  <li><b>One statement of the acoustic report needs a correction.</b> It says that the polished granite absorbs five times more than marble at 4000 Hz. Most of that value is the door and the air. The report puts all losses on the walls, and names the open door as a limit of its method.</li>
+  <li><b>Speech is hard to follow.</b> With 4 to 8 seconds of decay at speech frequencies, a listener understands a speaker only within 15 to 30 cm.</li>
+  <li><b>Nothing in the design points at sound.</b> The door has a normal size. The form copies a hut. The twins differ. The inscriptions call the caves a refuge for ascetics.</li>
+</ul>
+<p>So the long ring most likely came by itself. This cannot be proven. The builders may still have liked it.</p>
+<p class="note">Limits: the humidity was not recorded. The door model is only valid above about 500 Hz. Above 8000 Hz the computed air loss is larger than the whole measured loss, so no statement is made there.</p>
+
+<h2 id="unit">4. The unit of length</h2>
+<p>The plan sizes of the caves are whole multiples of one unit: <b>0.849 m, plus or minus 1.4 mm</b>. Two units make 1.698 m. One forty-eighth is 17.69 mm.</p>
+
+<div class="viz-root" id="c-unit">
+  <h4>How far each plan size is from a whole number of units</h4>
+  <p class="sub">Distance to the nearest whole multiple of 0.849 m, in centimetres. Random sizes would spread evenly from −42 to +42 cm.</p>
+  <svg viewBox="0 0 720 430" role="img" aria-label="Dot plot: distance of 14 plan sizes from the nearest whole multiple of 0.849 metres. All lie within about 10 centimetres of zero."></svg>
+  <div class="tip"></div>
+  <details><summary>Data table</summary><div class="tw"></div></details>
+</div>
+
+<div class="viz-root" id="c-quant">
+  <h4>Which unit fits best</h4>
+  <p class="sub">Fit score (Kendall's cosine quantogram) for every trial unit from 0.4 to 2.5 m, ten laser-measured sizes.</p>
+  <svg viewBox="0 0 720 300" role="img" aria-label="Line chart: fit score against trial unit. One sharp peak at 0.849 metres rises above the level that random data reach in 1 percent of cases."></svg>
+  <div class="tip"></div>
+  <details><summary>Data table</summary><div class="tw"></div></details>
+</div>
+
+<ul>
+  <li><b>Chance.</b> Random sizes reach this score in about 1 of 10,000 trials, or fewer. With only the length and the width of each cave it is about 1 of 2,000.</li>
+  <li><b>The second peak</b> at 0.425 m is half of the unit. A size that is a whole number of units is also a whole number of half units, so this peak must appear.</li>
+  <li><b>Fit.</b> The sizes miss a whole number by 5 cm on average. The worst is the width of Gopika, 10 cm. Its long walls are curved.</li>
+  <li><b>Heights do not follow the unit.</b> A test on twelve heights is not significant (12 to 14 % by chance).</li>
+</ul>
+
+<h3>This unit was found before</h3>
+<ul>
+  <li><b>Harry Falk</b> found a unit of 85.5 cm in the Barabar caves and called it the "Ashokan yard" (paper of 1999, printed in 2008).</li>
+  <li><b>R. Balasubramaniam</b> (2009) described the same sizes with a <i>danda</i> of 96 <i>angulam</i> of 17.63 mm, that is 1.6925 m. This is two of the units above.</li>
+  <li><b>The surveyor Lazime</b> noted "repeating squares of 1.715 m" in his report for the film makers. This is again the double unit. The article of the film makers that was read for this study does not mention it.</li>
+</ul>
+<h3>What is new here</h3>
+<ul>
+  <li><b>A check with laser data.</b> The earlier studies used tape measurements.</li>
+  <li><b>The length of Gopika.</b> Falk had no ground plan of this cave, so its length was unknown. It is 16 units, with a miss of 4 cm when the unit is fitted without this value. So this is an independent test.</li>
+  <li><b>A sharper value.</b> 0.849 m lies between the values of Balasubramaniam (0.846) and Falk (0.855). The value of Lazime (0.8575) fits the large caves worse.</li>
+  <li><b>The link to the sound.</b> Twelve units and six units give the shared 34.4 Hz (<a href="#sound">section 2</a>).</li>
+</ul>
+
+<h2 id="doors">5. Doors</h2>
+<p>The doorways are tunnels through the rock wall. They are wider at the sill than at the top. The sizes below are from the Lazime report. The inner door of Sudama is from the AGP report.</p>
+<div class="tw"><table>
+<tr><th>Door</th><th class="n">Height (m)</th><th class="n">Width at sill (m)</th><th class="n">Width at top (m)</th><th class="n">Room volume (m³)</th></tr>
+<tr><td>Vapiyaka</td><td class="n">1.813</td><td class="n">0.862</td><td class="n">0.694</td><td class="n">34</td></tr>
+<tr><td>Vadathika</td><td class="n">1.827</td><td class="n">0.896</td><td class="n">0.774</td><td class="n">30</td></tr>
+<tr><td>Karan Chopar</td><td class="n">1.832</td><td class="n">0.845</td><td class="n">0.683</td><td class="n">125</td></tr>
+<tr><td>Gopika</td><td class="n">1.826</td><td class="n">0.897</td><td class="n">0.763</td><td class="n">187</td></tr>
+<tr><td>Sudama, entrance</td><td class="n">1.885</td><td class="n">1.055</td><td class="n">0.920</td><td class="n">207</td></tr>
+<tr><td>Sudama, inner door</td><td class="n">1.83</td><td class="n">0.89</td><td class="n">n/a</td><td class="n">86</td></tr>
+</table></div>
+<ul>
+  <li><b>The door does not grow with the cave.</b> The volume changes seven times. The door stays the same. Its size follows the human body, not a proportion of the room.</li>
+  <li><b>The sill width is one unit</b> (0.85 to 0.90 m against 0.849 m), except for the entrance of Sudama.</li>
+  <li><b>The jambs lean</b> by 2 to 3 degrees, like the walls.</li>
+  <li><b>In Gopika and Karan Chopar</b> the top of the straight wall is at the same height as the top of the door.</li>
+</ul>
+<p>Why 1.83 m? This is not solved. The height equals about 104 small parts of 17.69 mm. One possible reading is "the height of a man" (96 parts, 1.70 m) plus 8 parts. The tolerance is too wide to prove this. As a unit for the plans, 1.83 m does not fit at all.</p>
+<p class="note">The doors were also measured on the phone scans (script <code>doors.py</code>). The values agree with the laser values within 1 to 3 cm.</p>
+
+<h2 id="lean">6. Why the walls lean</h2>
+<p>The long walls lean inward by about 3 degrees. The room is wider at the floor than at the top of the wall. The best explanation is old: the caves copy timber huts with a round roof.</p>
+<ul>
+  <li><b>Fergusson gave the reason in 1880.</b> In a timber hall with a round roof, the main posts were set leaning inward to hold the outward push of the roof. He wrote that he expected the walls of the Barabar caves to lean too, but that nobody had measured them well enough.</li>
+  <li><b>The laser scans fit this in detail.</b> The walls under the vault carry the "push" in the timber model. They lean most. The end walls carry none. They lean least. In the round room every wall is under the dome, and every wall leans.</li>
+</ul>
+<div class="tw"><table>
+<tr><th>Part</th><th>Lean from vertical</th></tr>
+<tr><td>Long walls under the vault (Vapiyaka, Karan Chopar, Gopika, Sudama)</td><td>2.7° to 3.0°</td></tr>
+<tr><td>End walls</td><td>1.0° to 1.5°</td></tr>
+<tr><td>Round room of Sudama, all around</td><td>about 3.3°</td></tr>
+<tr><td>Side walls of Vadathika</td><td>about 4.4°</td></tr>
+<tr><td>Door jambs</td><td>2° to 3°</td></tr>
+</table></div>
+<ul>
+  <li><b>The angle is the same, the wall height is not.</b> The straight part of the wall is 1.46 to 2.05 m high in different caves. So the builders kept a slope rule of about 1 in 20, not a fixed offset.</li>
+  <li><b>The lean hardly changes the sound.</b> In a model of Karan Chopar it moves the cross resonances by 2.3 % at most. With the lean the model gives 44.1 and 47.2 Hz. The measured values are 44.1 and 47.0 Hz. The decay time does not change.</li>
+  <li><b>One side effect.</b> A sound ray that bounces between two leaning walls is sent to the floor after three bounces. This removes the "flutter" echo between parallel walls. Even 1 degree is enough for that.</li>
+</ul>
+
+<h2 id="site">7. Site and sun</h2>
+<p>The Barabar hills are single granite outcrops in the river plain of the Ganges. The Maurya capital Pataliputra is about 65 km away. The region was the home of the Ajivikas. The simplest reading is that this was the nearest hard rock to the capital, in a land of ascetics.</p>
+<p>Inside the hill the builders looked for sound rock. Sudama, Lomas Rishi and Karan Chopar are all cut into one long rock, about 120 m long. Lomas Rishi was left unfinished, most likely because of a crack.</p>
+
+<h3>Where the doors face</h3>
+<div class="tw"><table>
+<tr><th>Cave</th><th>Door faces</th><th class="n">Azimuth</th><th class="n">Uncertainty</th></tr>
+<tr><td>Sudama</td><td>south-west</td><td class="n">218°</td><td class="n">± 7°</td></tr>
+<tr><td>Lomas Rishi</td><td>south-west</td><td class="n">218°</td><td class="n">± 7°</td></tr>
+<tr><td>Karan Chopar</td><td>north-north-east</td><td class="n">22°</td><td class="n">± 8°</td></tr>
+<tr><td>Gopika</td><td>about south</td><td class="n">187°</td><td class="n">± 15°</td></tr>
+</table></div>
+<p class="note">Azimuth is counted from north, clockwise. The long axis of the rock is 127° on a satellite image (0.5 m per pixel). Karan Chopar is turned by 16.5° against Sudama on the site plan in the Lazime report. The doors of Vapiyaka and Vadathika could not be resolved. They stand almost at a right angle to each other.</p>
+
+<div class="viz-root" id="c-sun">
+  <h4>When direct sunlight reaches the room</h4>
+  <p class="sub">Days of the year on which the sun shines through the door tunnel into the room. Latitude 25.0° N, year 250 BCE, free horizon assumed.</p>
+  <svg viewBox="0 0 720 210" role="img" aria-label="Calendar bars: Sudama and Lomas Rishi get sun from late September to mid March, Gopika from October to February, Karan Chopar never."></svg>
+  <div class="tip"></div>
+  <details><summary>Data table</summary><div class="tw"></div></details>
+</div>
+
+<ul>
+  <li><b>No door faces sunrise or sunset.</b> At this latitude the sun rises between 64° and 116° and sets between 244° and 296°. No door points there. The closest is Sudama, 26° away from the winter solstice sunset.</li>
+  <li><b>The south-west doors get afternoon sun in the cool season</b>, up to about 4 hours a day. From April to September no direct sun enters. This is the hot season and the rainy season.</li>
+  <li><b>Karan Chopar never gets direct sun.</b></li>
+</ul>
+<p>Any door that faces south or south-west at this latitude behaves like this. No special plan is needed. The caves on the north side show that the sun was not a condition. The builders cut where the rock allowed it.</p>
+
+<div class="box warn">
+<b>A warning about coordinates.</b> Some web pages put the entrance of Sudama near 25.0126° N, 85.0587° E. That point is about 900 m away from the caves. Geotagged photos, OpenStreetMap and Wikidata agree on about 25.0056° N, 85.0631° E. Claims of "sacred geometry" that use the distance from Barabar to the pole or the equator start from the wrong point. They also use kilometres, a unit that did not exist then.
+</div>
+
+<h2 id="work">8. Work and polish</h2>
+<ul>
+  <li><b>Tool marks exist.</b> In the unfinished caves the stonecutter Margueritte describes point work in daily patches, reference grooves and a sanding stage.</li>
+  <li><b>How much work.</b> He estimates 12 to 15 litres of granite per cutter per day. Sudama has 295 m³. That gives 20,000 to 25,000 cutter-days for rough cutting. For all seven caves it is about 30 cutters for 7 to 9 years. Polishing comes on top. The inscriptions of Ashoka are dated to his 12th and 19th year. This does not contradict the estimate.</li>
+  <li><b>Precision is at the centimetre level.</b> The surveyors give a point accuracy of ±3 mm and say that the scans are reliable to the centimetre, not to the millimetre. Vault radii are constant within ±1 cm, the dome within ±1.5 cm.</li>
+  <li><b>Smooth is not the same as flat.</b> The roughness was measured on traces only 3.75 mm long. The median value is Ra 0.19 µm. This is a normal fine polish for stone. Glass is far smoother. The sheets do not say which cave or which wall was measured.</li>
+</ul>
+
+<h2 id="claims">9. Claims that do not hold</h2>
+<p>The claims below were checked against the primary reports.</p>
+<div class="tw"><table>
+<tr><th>Claim</th><th>What the data say</th></tr>
+<tr><td>"The caves are tuned to 34.4 Hz."</td><td>The match is real for four caves. It follows from the shared unit of length. It is a different kind of resonance in each cave, and no voice can sing it.</td></tr>
+<tr><td>"The walls are polished like glass."</td><td>Median roughness Ra 0.19 µm on traces 3.75 mm long. This is fine polished stone.</td></tr>
+<tr><td>"The surfaces are exact to the millimetre."</td><td>The surveyors state centimetre reliability. Scan noise on polished stone is above 1 cm in places.</td></tr>
+<tr><td>"There are no tool marks."</td><td>The stonecutter's report documents tool marks in the unfinished caves.</td></tr>
+<tr><td>"The granite absorbs sound in a special way."</td><td>The loss at high frequencies is mostly the air and the open door.</td></tr>
+<tr><td>"The site has a special place on the globe."</td><td>The coordinates used are 900 m off, and the result depends on modern units.</td></tr>
+</table></div>
+<h3>The "acoustic boring" preprints</h3>
+<p>Two preprints ("The Song of the Stone" and its second part) propose that the caves were bored with sound. Their numbers were compared with the primary reports. Several do not match.</p>
+<ul>
+  <li><b>"Four caves share a fundamental within 0.1 Hz."</b> Five rooms were measured. The shared value is a different order of resonance in each cave. The lowest resonances are 14.7, 17.2, 18.1, 34.4 and 38.1 Hz.</li>
+  <li><b>Sizes.</b> The height of Sudama is given as 3.5 m (measured: 4.14 m). The length of Gopika is given as 9.8 m (measured: 13.62 m). A value of 57.1 Hz for Karan Chopar is not in the acoustic report.</li>
+  <li><b>The model is circular.</b> Its stop rule returns the length that belongs to the chosen frequency. It cannot fail.</li>
+  <li><b>Physics.</b> The quartz grains in granite point in random directions. Their electric responses largely cancel each other.</li>
+</ul>
+<p class="note">These points come from reading the preprints once. The authors may see them differently.</p>
+
+<h2 id="open">10. Open questions</h2>
+<ul>
+  <li><b>How was the polish made?</b> Nobody has tried it on test pieces of the same granite.</li>
+  <li><b>How flat are the walls?</b> The raw point clouds are not public.</li>
+  <li><b>Why exactly 1.83 m for the doors?</b></li>
+  <li><b>How does an unpolished cave ring?</b> A measurement in Lomas Rishi or in the unfinished cave would test the estimate in <a href="#ring">section 3</a>.</li>
+  <li><b>Where does Karan Chopar face, exactly?</b> A compass reading on site would settle it.</li>
+  <li><b>Why are the floors of Karan Chopar and Sudama level within 6 cm,</b> on two sides of the rock?</li>
+</ul>
+
+<h2 id="limits">11. Limits and corrections</h2>
+<ul>
+  <li><b>No field work.</b> Everything here rests on measurements by others.</li>
+  <li><b>AI help.</b> The scripts and the text were written with an AI model. The author checked the logic, but is not an acoustician or an archaeologist.</li>
+  <li><b>Phone scans.</b> Their scale is good to about 1 %. They cannot show units or fine flatness.</li>
+  <li><b>The 3D sound model</b> is exact only below 250 Hz. Above that it is a statistical estimate. It does not give the focus of sound in the round room.</li>
+  <li><b>The paper of Falk was not read.</b> It is known here through Balasubramaniam and Danino.</li>
+</ul>
+<p>Mistakes made and fixed during this work:</p>
+<ul>
+  <li><b>A guess that 1.83 m is the building unit was wrong.</b> The test showed that plan sizes follow 0.849 m.</li>
+  <li><b>The unit was first thought to be a new find.</b> A search showed three earlier sources.</li>
+  <li><b>The first azimuth was measured on the wrong rock,</b> because of wrong coordinates on a web page. Geotagged photos showed the error.</li>
+  <li><b>Door heights were first said to be missing from the reports.</b> They are in the Lazime report.</li>
+</ul>
+
+<h2 id="refs">12. Credits and references</h2>
+<ul>
+  <li><b>3D scans:</b> Benjamin Biard (dbscans), Sketchfab, licence CC BY-NC-SA 4.0. Models used: <a href="https://sketchfab.com/3d-models/none-ba8533c124aa44f7a73a8b3bc42fd05b">Sudama</a>, <a href="https://sketchfab.com/3d-models/none-62870c07045b4109b240ccbdfa9d3031">Karan Chopar</a>, <a href="https://sketchfab.com/3d-models/none-53e4e9a5b23c4e05bce4d9737716abc9">Gopika</a>, <a href="https://sketchfab.com/3d-models/none-593336c4e30f46838949c180b7e6602c">Vapiyaka &amp; Vadathika</a>. The mesh in the sound model is a reduced copy of the Sudama scan and keeps that licence.</li>
+  <li><b>Reports for Jayan Films (BAM):</b> M. Chevalier and C. Bruel, acoustic study "Barabar 2023"; AGP, geometry study; Lazime, surveyor's study; G. Margueritte, stonecutter's study; roughness sheets.</li>
+  <li>J. Fergusson and J. Burgess, <i>The Cave Temples of India</i>, London 1880, pages 37 to 54. <a href="https://archive.org/details/cavetemplesofind00ferguoft">archive.org</a></li>
+  <li>H. Falk, "Barabar reconsidered", in <i>South Asian Archaeology 1999</i>, Groningen 2008, pages 245 to 251.</li>
+  <li>R. Balasubramaniam, "New insights on metrology during the Mauryan period", <i>Current Science</i> 97 (5), 2009, pages 680 to 682. <a href="https://www.currentscience.ac.in/Volumes/97/05/0680.pdf">PDF</a></li>
+  <li>M. Danino, "Issues in Indian Metrology, from Harappa to Bhāskarāchārya", <i>Gaṇita Bhāratī</i>, 2015. <a href="https://asc.iitgn.ac.in/assets/publications/research_papers/Issues_in_Indian_Metrology_from_Harappa_to_Bhaskaracharya_M_Danino_2015.pdf">PDF</a></li>
+  <li>D. G. Kendall, "Hunting quanta", <i>Philosophical Transactions of the Royal Society A</i> 276, 1974, pages 231 to 266.</li>
+  <li>ISO 9613-1, attenuation of sound in air.</li>
+  <li>Satellite image: Esri World Imagery. Locations: Wikimedia Commons geotags, OpenStreetMap, Wikidata.</li>
+  <li>3D display: three.js (MIT licence).</li>
+</ul>
+
+<footer>
+Text and figures: CC BY 4.0. Code: MIT. Cave scan data in <code>viewer/data</code>: CC BY-NC-SA 4.0 (Benjamin Biard).
+Source: <a href="https://github.com/SergiySev/barabar-caves-acoustics">github.com/SergiySev/barabar-caves-acoustics</a>.
+</footer>
+</main>
+
+<script type="application/json" id="data">{"unit":{"q":0.8492,"rows":[{"name":"Vapiyaka/Vadathika length","m":5.143,"units":6.057,"count":6,"miss_cm":4.8,"source":"laser"},{"name":"Vapiyaka/Vadathika width","m":3.43,"units":4.039,"count":4,"miss_cm":3.3,"source":"laser"},{"name":"Karan Chopar length","m":10.22,"units":12.035,"count":12,"miss_cm":3.0,"source":"laser"},{"name":"Karan Chopar width","m":4.275,"units":5.034,"count":5,"miss_cm":2.9,"source":"laser"},{"name":"Gopika length","m":13.619,"units":16.038,"count":16,"miss_cm":3.2,"source":"laser"},{"name":"Gopika width","m":5.841,"units":6.879,"count":7,"miss_cm":-10.3,"source":"laser"},{"name":"Sudama hall length","m":11.008,"units":12.963,"count":13,"miss_cm":-3.1,"source":"laser"},{"name":"Sudama hall width","m":5.96,"units":7.019,"count":7,"miss_cm":1.6,"source":"laser"},{"name":"Sudama total length","m":16.94,"units":19.949,"count":20,"miss_cm":-4.3,"source":"laser"},{"name":"Sudama dome diameter","m":6.006,"units":7.073,"count":7,"miss_cm":6.2,"source":"laser"},{"name":"Lomas Rishi length","m":10.16,"units":11.965,"count":12,"miss_cm":-3.0,"source":"tape"},{"name":"Lomas Rishi width","m":6.0,"units":7.066,"count":7,"miss_cm":5.6,"source":"tape"},{"name":"Visvamitra length","m":4.27,"units":5.028,"count":5,"miss_cm":2.4,"source":"tape"},{"name":"Visvamitra width","m":2.54,"units":2.991,"count":3,"miss_cm":-0.7,"source":"tape"}]},"quantogram":{"q":[0.4,0.404,0.408,0.412,0.416,0.42,0.424,0.428,0.432,0.436,0.44,0.444,0.448,0.452,0.456,0.46,0.464,0.468,0.472,0.476,0.48,0.484,0.488,0.492,0.496,0.5,0.504,0.508,0.512,0.516,0.52,0.524,0.528,0.532,0.536,0.54,0.544,0.548,0.552,0.556,0.56,0.564,0.568,0.572,0.576,0.58,0.584,0.588,0.592,0.596,0.6,0.604,0.608,0.612,0.616,0.62,0.624,0.628,0.632,0.636,0.64,0.644,0.648,0.652,0.656,0.66,0.664,0.668,0.672,0.676,0.68,0.684,0.688,0.692,0.696,0.7,0.704,0.708,0.712,0.716,0.72,0.724,0.728,0.732,0.736,0.74,0.744,0.748,0.752,0.756,0.76,0.764,0.768,0.772,0.776,0.78,0.784,0.788,0.792,0.796,0.8,0.804,0.808,0.812,0.816,0.82,0.824,0.828,0.832,0.836,0.84,0.844,0.848,0.852,0.856,0.86,0.864,0.868,0.872,0.876,0.88,0.884,0.888,0.892,0.896,0.9,0.904,0.908,0.912,0.916,0.92,0.924,0.928,0.932,0.936,0.94,0.944,0.948,0.952,0.956,0.96,0.964,0.968,0.972,0.976,0.98,0.984,0.988,0.992,0.996,1.0,1.004,1.008,1.012,1.016,1.02,1.024,1.028,1.032,1.036,1.04,1.044,1.048,1.052,1.056,1.06,1.064,1.068,1.072,1.076,1.08,1.084,1.088,1.092,1.096,1.1,1.104,1.108,1.112,1.116,1.12,1.124,1.128,1.132,1.136,1.14,1.144,1.148,1.152,1.156,1.16,1.164,1.168,1.172,1.176,1.18,1.184,1.188,1.192,1.196,1.2,1.204,1.208,1.212,1.216,1.22,1.224,1.228,1.232,1.236,1.24,1.244,1.248,1.252,1.256,1.26,1.264,1.268,1.272,1.276,1.28,1.284,1.288,1.292,1.296,1.3,1.304,1.308,1.312,1.316,1.32,1.324,1.328,1.332,1.336,1.34,1.344,1.348,1.352,1.356,1.36,1.364,1.368,1.372,1.376,1.38,1.384,1.388,1.392,1.396,1.4,1.404,1.408,1.412,1.416,1.42,1.424,1.428,1.432,1.436,1.44,1.444,1.448,1.452,1.456,1.46,1.464,1.468,1.472,1.476,1.48,1.484,1.488,1.492,1.496,1.5,1.504,1.508,1.512,1.516,1.52,1.524,1.528,1.532,1.536,1.54,1.544,1.548,1.552,1.556,1.56,1.564,1.568,1.572,1.576,1.58,1.584,1.588,1.592,1.596,1.6,1.604,1.608,1.612,1.616,1.62,1.624,1.628,1.632,1.636,1.64,1.644,1.648,1.652,1.656,1.66,1.664,1.668,1.672,1.676,1.68,1.684,1.688,1.692,1.696,1.7,1.704,1.708,1.712,1.716,1.72,1.724,1.728,1.732,1.736,1.74,1.744,1.748,1.752,1.756,1.76,1.764,1.768,1.772,1.776,1.78,1.784,1.788,1.792,1.796,1.8,1.804,1.808,1.812,1.816,1.82,1.824,1.828,1.832,1.836,1.84,1.844,1.848,1.852,1.856,1.86,1.864,1.868,1.872,1.876,1.88,1.884,1.888,1.892,1.896,1.9,1.904,1.908,1.912,1.916,1.92,1.924,1.928,1.932,1.936,1.94,1.944,1.948,1.952,1.956,1.96,1.964,1.968,1.972,1.976,1.98,1.984,1.988,1.992,1.996,2.0,2.004,2.008,2.012,2.016,2.02,2.024,2.028,2.032,2.036,2.04,2.044,2.048,2.052,2.056,2.06,2.064,2.068,2.072,2.076,2.08,2.084,2.088,2.092,2.096,2.1,2.104,2.108,2.112,2.116,2.12,2.124,2.128,2.132,2.136,2.14,2.144,2.148,2.152,2.156,2.16,2.164,2.168,2.172,2.176,2.18,2.184,2.188,2.192,2.196,2.2,2.204,2.208,2.212,2.216,2.22,2.224,2.228,2.232,2.236,2.24,2.244,2.248,2.252,2.256,2.26,2.264,2.268,2.272,2.276,2.28,2.284,2.288,2.292,2.296,2.3,2.304,2.308,2.312,2.316,2.32,2.324,2.328,2.332,2.336,2.34,2.344,2.348,2.352,2.356,2.36,2.364,2.368,2.372,2.376,2.38,2.384,2.388,2.392,2.396,2.4,2.404,2.408,2.412,2.416,2.42,2.424,2.428,2.432,2.436,2.44,2.444,2.448,2.452,2.456,2.46,2.464,2.468,2.472,2.476,2.48,2.484,2.488,2.492,2.496,2.5],"phi":[-0.545,-0.846,-1.679,-0.783,-1.497,0.095,3.336,1.94,0.163,-0.024,-0.411,-0.741,-1.63,-1.421,0.407,0.695,0.087,0.566,0.19,-0.964,-0.204,1.198,0.69,-0.234,0.244,0.801,0.313,-0.341,-0.678,-1.035,-1.022,-0.252,0.376,0.087,-0.236,0.457,1.394,1.055,-0.436,-1.417,-0.991,-0.038,0.237,-0.136,-0.266,0.227,0.822,0.949,0.714,0.595,0.72,0.726,0.285,-0.459,-1.069,-1.305,-1.319,-1.349,-1.355,-1.026,-0.176,0.933,1.696,1.628,0.778,-0.273,-0.834,-0.585,0.227,1.005,1.229,0.765,-0.108,-0.935,-1.374,-1.353,-1.022,-0.586,-0.162,0.258,0.739,1.29,1.816,2.151,2.149,1.775,1.128,0.4,-0.225,-0.642,-0.866,-0.993,-1.135,-1.354,-1.627,-1.866,-1.971,-1.886,-1.632,-1.304,-1.026,-0.896,-0.937,-1.084,-1.201,-1.133,-0.762,-0.053,0.928,2.029,3.051,3.808,4.168,4.085,3.607,2.853,1.976,1.129,0.426,-0.071,-0.362,-0.489,-0.519,-0.523,-0.551,-0.632,-0.762,-0.922,-1.081,-1.214,-1.304,-1.351,-1.367,-1.372,-1.385,-1.417,-1.467,-1.519,-1.55,-1.53,-1.432,-1.24,-0.95,-0.576,-0.145,0.304,0.728,1.088,1.353,1.506,1.544,1.481,1.341,1.155,0.955,0.77,0.62,0.514,0.451,0.419,0.399,0.37,0.311,0.206,0.048,-0.162,-0.413,-0.685,-0.953,-1.189,-1.366,-1.462,-1.463,-1.361,-1.162,-0.878,-0.531,-0.148,0.24,0.605,0.918,1.159,1.312,1.371,1.338,1.223,1.043,0.817,0.57,0.325,0.104,-0.073,-0.194,-0.249,-0.237,-0.16,-0.027,0.15,0.356,0.574,0.788,0.982,1.143,1.261,1.329,1.345,1.307,1.221,1.091,0.926,0.736,0.528,0.314,0.101,-0.104,-0.295,-0.468,-0.622,-0.755,-0.868,-0.964,-1.045,-1.114,-1.174,-1.228,-1.276,-1.322,-1.364,-1.403,-1.437,-1.466,-1.485,-1.494,-1.489,-1.469,-1.432,-1.377,-1.303,-1.21,-1.101,-0.977,-0.841,-0.696,-0.546,-0.395,-0.247,-0.107,0.024,0.14,0.24,0.322,0.385,0.429,0.455,0.464,0.459,0.442,0.417,0.386,0.354,0.325,0.301,0.287,0.283,0.293,0.318,0.359,0.415,0.485,0.57,0.665,0.769,0.879,0.99,1.101,1.207,1.304,1.389,1.459,1.511,1.542,1.552,1.538,1.5,1.439,1.354,1.248,1.121,0.977,0.817,0.646,0.465,0.28,0.092,-0.093,-0.274,-0.446,-0.607,-0.754,-0.884,-0.997,-1.09,-1.163,-1.214,-1.245,-1.256,-1.247,-1.219,-1.175,-1.116,-1.045,-0.962,-0.872,-0.777,-0.678,-0.579,-0.481,-0.388,-0.3,-0.22,-0.15,-0.089,-0.041,-0.004,0.02,0.031,0.03,0.017,-0.007,-0.041,-0.085,-0.136,-0.194,-0.257,-0.323,-0.39,-0.458,-0.524,-0.587,-0.645,-0.697,-0.742,-0.779,-0.806,-0.824,-0.831,-0.827,-0.812,-0.786,-0.749,-0.702,-0.644,-0.577,-0.501,-0.417,-0.326,-0.229,-0.128,-0.023,0.085,0.195,0.304,0.413,0.52,0.623,0.723,0.819,0.908,0.992,1.068,1.137,1.199,1.253,1.298,1.336,1.365,1.386,1.399,1.405,1.404,1.396,1.381,1.361,1.336,1.306,1.273,1.236,1.196,1.155,1.112,1.069,1.025,0.981,0.938,0.897,0.857,0.82,0.784,0.752,0.722,0.695,0.671,0.65,0.633,0.618,0.607,0.598,0.592,0.588,0.586,0.587,0.589,0.592,0.596,0.601,0.606,0.611,0.616,0.62,0.623,0.625,0.625,0.624,0.62,0.614,0.605,0.594,0.58,0.563,0.543,0.52,0.494,0.465,0.433,0.398,0.359,0.318,0.275,0.229,0.18,0.129,0.076,0.021,-0.035,-0.092,-0.151,-0.211,-0.271,-0.332,-0.393,-0.454,-0.514,-0.575,-0.634,-0.693,-0.75,-0.806,-0.861,-0.914,-0.966,-1.015,-1.063,-1.108,-1.152,-1.193,-1.232,-1.269,-1.303,-1.335,-1.365,-1.393,-1.418,-1.441,-1.462,-1.481,-1.498,-1.513,-1.526,-1.537,-1.547,-1.555,-1.562,-1.567,-1.571,-1.574,-1.576,-1.577,-1.577,-1.576,-1.574,-1.572,-1.57,-1.566,-1.563,-1.559,-1.555,-1.551,-1.546,-1.541,-1.536,-1.531,-1.526,-1.521,-1.515,-1.509,-1.503,-1.497,-1.491,-1.484,-1.477,-1.47,-1.462,-1.453,-1.445,-1.435,-1.425,-1.414,-1.402,-1.389,-1.376,-1.361,-1.345,-1.328,-1.31,-1.291,-1.27],"level99":3.59,"peak_q":0.849,"peak_phi":4.19},"loss":[{"f":630,"air":12.2,"door":78.2,"walls":9.6},{"f":800,"air":12.6,"door":67.1,"walls":20.4},{"f":1000,"air":13.5,"door":60.4,"walls":26.2},{"f":1250,"air":14.7,"door":53.6,"walls":31.8},{"f":1600,"air":17.1,"door":49.3,"walls":33.6},{"f":2000,"air":20.7,"door":46.2,"walls":33.1},{"f":2500,"air":25.2,"door":42.2,"walls":32.6},{"f":3150,"air":31.3,"door":36.6,"walls":32.1},{"f":4000,"air":40.6,"door":32.2,"walls":27.1},{"f":5000,"air":51.8,"door":28.1,"walls":20.1},{"f":6300,"air":64.3,"door":23.2,"walls":12.5}],"sun":[{"name":"Sudama (south-west face)","az":218,"err":7,"segments":[[0,73],[268,364]],"days":171,"max_hours":4.4,"dates":[["1 Jan","15 Mar"],["26 Sep","31 Dec"]]},{"name":"Lomas Rishi (south-west face)","az":218,"err":7,"segments":[[0,72],[268,364]],"days":170,"max_hours":4.3,"dates":[["1 Jan","14 Mar"],["26 Sep","31 Dec"]]},{"name":"Karan Chopar (north-east face)","az":22,"err":8,"segments":[],"days":0,"max_hours":0.0,"dates":[]},{"name":"Gopika (south side of its hill)","az":187,"err":15,"segments":[[0,58],[283,364]],"days":141,"max_hours":4.0,"dates":[["1 Jan","28 Feb"],["11 Oct","31 Dec"]]}]}</script>
+<script>
+(() => {
+  const D = JSON.parse(document.getElementById('data').textContent);
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, attrs, parent, text) => {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  };
+  const css = (v) => `var(--${v})`;
+  // on narrow screens the plot scrolls sideways instead of shrinking the text
+  document.querySelectorAll('.viz-root svg').forEach((svg) => { const w = document.createElement('div'); w.className = 'plot'; svg.parentNode.insertBefore(w, svg); w.appendChild(svg); });
+
+  // one tooltip per chart; rows are [value, label, colour?]
+  function tipper(root) {
+    const tip = root.querySelector('.tip');
+    return {
+      show(evt, title, rows) {
+        tip.textContent = '';
+        const h = document.createElement('div'); h.textContent = title; h.style.color = 'var(--text-secondary)'; tip.appendChild(h);
+        for (const [val, lab, col] of rows) {
+          const r = document.createElement('div');
+          if (col) { const k = document.createElement('span'); k.className = 'k'; k.style.background = col; r.appendChild(k); }
+          const b = document.createElement('b'); b.textContent = val; r.appendChild(b);
+          r.appendChild(document.createTextNode(' ' + lab)); tip.appendChild(r);
+        }
+        tip.style.display = 'block';
+        const box = root.getBoundingClientRect();
+        let x, y;
+        if (evt.clientX != null && evt.type !== 'focus') { x = evt.clientX - box.left + 14; y = evt.clientY - box.top + 12; }
+        else { const t = evt.target.getBoundingClientRect(); x = t.left - box.left + t.width / 2; y = t.top - box.top + t.height; }
+        if (x + tip.offsetWidth > box.width - 8) x = Math.max(8, x - tip.offsetWidth - 28);
+        tip.style.left = x + 'px'; tip.style.top = y + 'px';
+      },
+      hide() { tip.style.display = 'none'; },
+    };
+  }
+  function bind(node, tip, title, rows) {
+    node.setAttribute('tabindex', '0');
+    const show = (e) => tip.show(e, title, rows);
+    node.addEventListener('pointermove', show); node.addEventListener('focus', show);
+    node.addEventListener('pointerleave', tip.hide); node.addEventListener('blur', tip.hide);
+  }
+  function table(root, head, rows) {
+    const t = document.createElement('table');
+    const tr = document.createElement('tr');
+    head.forEach((h) => { const th = document.createElement('th'); th.textContent = h; tr.appendChild(th); });
+    t.appendChild(tr);
+    rows.forEach((r) => { const row = document.createElement('tr'); r.forEach((c) => { const td = document.createElement('td'); td.textContent = c; row.appendChild(td); }); t.appendChild(row); });
+    root.querySelector('details .tw').appendChild(t);
+  }
+
+  // ---------------------------------------------------------- loss shares
+  (() => {
+    const root = document.getElementById('c-loss'), svg = root.querySelector('svg'), tip = tipper(root);
+    const L = 44, R = 10, T = 8, B = 34, W = 720, H = 300, pw = W - L - R, ph = H - T - B;
+    const y = (v) => T + ph * (1 - v / 100);
+    for (const v of [0, 25, 50, 75, 100]) {
+      el('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: css(v ? 'grid' : 'axis'), 'stroke-width': 1 }, svg);
+      el('text', { x: L - 8, y: y(v) + 4, 'text-anchor': 'end' }, svg, v + '%');
+    }
+    const keys = [['door', 'open door', 'series-1'], ['air', 'air', 'series-2'], ['walls', 'walls', 'series-3']];
+    const step = pw / D.loss.length, bw = 24;
+    D.loss.forEach((d, i) => {
+      const cx = L + step * (i + 0.5); let acc = 0;
+      keys.forEach(([k, , col], j) => {
+        // 2 px surface gap between segments; square at the baseline, rounded at the top end
+        const bottom = y(acc) - (j ? 1 : 0), topY = y(acc + d[k]) + (j === keys.length - 1 ? 0 : 1); acc += d[k];
+        const hh = Math.max(0, bottom - topY);
+        if (j === keys.length - 1 && hh > 5) el('path', { d: `M${cx - bw / 2},${bottom} v${-(hh - 4)} q0,-4 4,-4 h${bw - 8} q4,0 4,4 v${hh - 4} z`, fill: css(col) }, svg);
+        else el('rect', { x: cx - bw / 2, y: topY, width: bw, height: hh, fill: css(col) }, svg);
+      });
+      el('text', { x: cx, y: H - B + 16, 'text-anchor': 'middle' }, svg, d.f >= 1000 ? (d.f / 1000) + 'k' : d.f);
+      const hit = el('rect', { x: cx - step / 2, y: T, width: step, height: ph, class: 'hit' }, svg);
+      bind(hit, tip, d.f + ' Hz', keys.map(([k, lab, col]) => [d[k].toFixed(0) + '%', lab, css(col)]));
+    });
+    el('text', { x: L + pw / 2, y: H - 2, 'text-anchor': 'middle' }, svg, 'Frequency band (Hz)');
+    table(root, ['Band (Hz)', 'Open door (%)', 'Air (%)', 'Walls (%)'], D.loss.map((d) => [d.f, d.door.toFixed(1), d.air.toFixed(1), d.walls.toFixed(1)]));
+  })();
+
+  // ---------------------------------------------------------- unit: miss from whole number
+  (() => {
+    const root = document.getElementById('c-unit'), svg = root.querySelector('svg'), tip = tipper(root);
+    const rows = D.unit.rows, half = D.unit.q * 50;
+    const L = 236, R = 86, T = 10, B = 40, W = 720, rh = 27, H = T + rows.length * rh + B;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const pw = W - L - R, x = (cm) => L + pw * (cm + half) / (2 * half);
+    for (const v of [-40, -20, 0, 20, 40]) {
+      el('line', { x1: x(v), x2: x(v), y1: T, y2: H - B, stroke: css(v ? 'grid' : 'axis'), 'stroke-width': 1 }, svg);
+      el('text', { x: x(v), y: H - B + 16, 'text-anchor': 'middle' }, svg, (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v));
+    }
+    el('text', { x: L + pw / 2, y: H - 4, 'text-anchor': 'middle' }, svg, 'Distance from a whole number of units (cm)');
+    rows.forEach((r, i) => {
+      const cy = T + rh * (i + 0.5);
+      el('text', { x: L - 12, y: cy + 4, 'text-anchor': 'end', class: 'strong' }, svg, r.name + (r.source === 'tape' ? ' *' : ''));
+      el('line', { x1: x(0), x2: x(r.miss_cm), y1: cy, y2: cy, stroke: css('series-1'), 'stroke-width': 2, 'stroke-linecap': 'round' }, svg);
+      el('circle', { cx: x(r.miss_cm), cy, r: 5, fill: css('series-1'), stroke: css('surface-1'), 'stroke-width': 2 }, svg);
+      el('text', { x: W - R + 12, y: cy + 4 }, svg, r.count + ' units');
+      const hit = el('rect', { x: 0, y: cy - rh / 2, width: W, height: rh, class: 'hit' }, svg);
+      bind(hit, tip, r.name, [[r.m.toFixed(3) + ' m', 'measured'], [r.units.toFixed(2), 'units of ' + D.unit.q + ' m'],
+        [(r.miss_cm > 0 ? '+' : '') + r.miss_cm.toFixed(1) + ' cm', 'from ' + r.count + ' units']]);
+    });
+    const sub = root.querySelector('.sub'); sub.textContent += ' Sizes marked * are older tape values.';
+    table(root, ['Size', 'Metres', 'Units', 'Whole number', 'Miss (cm)', 'Source'],
+      rows.map((r) => [r.name, r.m.toFixed(3), r.units.toFixed(2), r.count, r.miss_cm.toFixed(1), r.source]));
+  })();
+
+  // ---------------------------------------------------------- quantogram
+  (() => {
+    const root = document.getElementById('c-quant'), svg = root.querySelector('svg'), tip = tipper(root);
+    const q = D.quantogram.q, phi = D.quantogram.phi, lvl = D.quantogram.level99;
+    const L = 44, R = 14, T = 16, B = 40, W = 720, H = 300, pw = W - L - R, ph = H - T - B;
+    const x0 = 0.4, x1 = 2.5, y0 = -3, y1 = 5;
+    const x = (v) => L + pw * (v - x0) / (x1 - x0), y = (v) => T + ph * (1 - (v - y0) / (y1 - y0));
+    for (const v of [-2, 0, 2, 4]) {
+      el('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: css(v ? 'grid' : 'axis'), 'stroke-width': 1 }, svg);
+      el('text', { x: L - 8, y: y(v) + 4, 'text-anchor': 'end' }, svg, (v < 0 ? '−' : '') + Math.abs(v));
+    }
+    for (const v of [0.5, 1.0, 1.5, 2.0, 2.5]) el('text', { x: x(v), y: H - B + 16, 'text-anchor': 'middle' }, svg, v.toFixed(1));
+    el('text', { x: L + pw / 2, y: H - 4, 'text-anchor': 'middle' }, svg, 'Trial unit (m)');
+    el('line', { x1: L, x2: W - R, y1: y(lvl), y2: y(lvl), stroke: css('text-secondary'), 'stroke-width': 1.5, 'stroke-dasharray': '6 4' }, svg);
+    el('text', { x: W - R, y: y(lvl) - 6, 'text-anchor': 'end' }, svg, 'Random data reach this in 1 % of trials: ' + lvl.toFixed(2));
+    el('path', { d: q.map((v, i) => (i ? 'L' : 'M') + x(v).toFixed(1) + ',' + y(phi[i]).toFixed(1)).join(''), fill: 'none', stroke: css('series-1'), 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg);
+    const px = x(D.quantogram.peak_q), py = y(D.quantogram.peak_phi);
+    el('circle', { cx: px, cy: py, r: 4.5, fill: css('series-1'), stroke: css('surface-1'), 'stroke-width': 2 }, svg);
+    el('text', { x: px + 10, y: py + 2, class: 'strong' }, svg, D.quantogram.peak_q.toFixed(3) + ' m, score ' + D.quantogram.peak_phi.toFixed(2));
+    const cross = el('line', { y1: T, y2: H - B, stroke: css('axis'), 'stroke-width': 1, visibility: 'hidden' }, svg);
+    const dot = el('circle', { r: 4.5, fill: css('series-1'), stroke: css('surface-1'), 'stroke-width': 2, visibility: 'hidden' }, svg);
+    const hit = el('rect', { x: L, y: T, width: pw, height: ph, class: 'hit' }, svg);
+    hit.addEventListener('pointermove', (e) => {
+      const b = svg.getBoundingClientRect(), vx = (e.clientX - b.left) / b.width * W;
+      const qv = x0 + (vx - L) / pw * (x1 - x0);
+      let i = Math.round((qv - q[0]) / (q[1] - q[0])); i = Math.max(0, Math.min(q.length - 1, i));
+      cross.setAttribute('x1', x(q[i])); cross.setAttribute('x2', x(q[i])); cross.setAttribute('visibility', 'visible');
+      dot.setAttribute('cx', x(q[i])); dot.setAttribute('cy', y(phi[i])); dot.setAttribute('visibility', 'visible');
+      tip.show(e, 'Trial unit ' + q[i].toFixed(3) + ' m', [[phi[i].toFixed(2), 'fit score', css('series-1')]]);
+    });
+    hit.addEventListener('pointerleave', () => { tip.hide(); cross.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); });
+    const pick = q.map((v, i) => [v, phi[i]]).filter((_, i) => i % 5 === 0 || Math.abs(q[i] - D.quantogram.peak_q) < 0.01);
+    table(root, ['Trial unit (m)', 'Fit score'], pick.map(([a, b]) => [a.toFixed(3), b.toFixed(2)]));
+  })();
+
+  // ---------------------------------------------------------- sun calendar
+  (() => {
+    const root = document.getElementById('c-sun'), svg = root.querySelector('svg'), tip = tipper(root);
+    const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], ML = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    const L = 236, R = 14, T = 8, B = 30, W = 720, rh = 40, H = T + D.sun.length * rh + B, pw = W - L - R;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const x = (day) => L + pw * day / 365;
+    let d0 = 0;
+    M.forEach((m, i) => {
+      el('line', { x1: x(d0), x2: x(d0), y1: T, y2: H - B, stroke: css(i ? 'grid' : 'axis'), 'stroke-width': 1 }, svg);
+      el('text', { x: x(d0 + ML[i] / 2), y: H - B + 16, 'text-anchor': 'middle' }, svg, m);
+      d0 += ML[i];
+    });
+    D.sun.forEach((d, i) => {
+      const cy = T + rh * (i + 0.5);
+      el('text', { x: L - 12, y: cy - 2, 'text-anchor': 'end', class: 'strong' }, svg, d.name.replace(/ \(.*/, ''));
+      el('text', { x: L - 12, y: cy + 13, 'text-anchor': 'end' }, svg, 'faces ' + d.az + '° ± ' + d.err + '°');
+      if (!d.segments.length) el('text', { x: L + 10, y: cy + 4 }, svg, 'Direct sun never reaches the room');
+      d.segments.forEach(([a, b]) => el('rect', { x: x(a) + 1, y: cy - 8, width: Math.max(2, x(b + 1) - x(a) - 2), height: 16, rx: 4, fill: css('series-1') }, svg));
+      const hit = el('rect', { x: 0, y: cy - rh / 2, width: W, height: rh, class: 'hit' }, svg);
+      const span = d.dates.length === 2 ? d.dates[1][0] + ' to ' + d.dates[0][1] : d.dates.length ? d.dates[0][0] + ' to ' + d.dates[0][1] : 'never';
+      bind(hit, tip, d.name, d.segments.length ? [[d.days + ' days', 'with sun in the room'], [span, ''], ['up to ' + d.max_hours + ' h', 'per day']] : [['0 days', 'with sun in the room']]);
+      d._span = span;
+    });
+    table(root, ['Door', 'Faces (°)', 'Days with sun', 'Season', 'Most hours per day'], D.sun.map((d) => [d.name, d.az + ' ± ' + d.err, d.days, d._span, d.max_hours]));
+  })();
+})();
+</script>
+</body>
+</html>

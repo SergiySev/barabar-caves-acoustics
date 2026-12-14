@@ -1,0 +1,13 @@
+# Third-party material that must not be published here:
+# paid reports, preprints and the original 3D scans (see README, "Data that is not in this repository").
+/data/
+
+# local tools and caches
+.claude/
+.remember/
+.DS_Store
+__pycache__/
+*.pyc
+*.npz
+.venv/
+venv/
