@@ -13,6 +13,11 @@ This project asks simple questions and answers them with numbers:
 - Was the long echo wanted?
 - Do the doors face the sun?
 
+## Read it online
+
+- **Findings:** <https://sergiysev.github.io/barabar-caves-acoustics/>
+- **3D sound model of Sudama:** <https://sergiysev.github.io/barabar-caves-acoustics/viewer/>
+
 ## What is here
 
 | Path | What it is |
@@ -33,7 +38,7 @@ This project asks simple questions and answers them with numbers:
 
 The findings page also lists what is still open and what went wrong on the way.
 
-## How to open it
+## How to open it on your own computer
 
 The pages load data files, so they need a small local web server. From the repository folder:
 
