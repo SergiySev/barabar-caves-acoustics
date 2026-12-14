@@ -27,7 +27,7 @@
   html { scroll-behavior: smooth; }
   body { margin: 0; background: var(--page); color: var(--text-primary);
          font: 17px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { max-width: 780px; margin: 0 auto; padding: 40px 20px 80px; }
+  main { max-width: 780px; margin: 0 auto; padding: 28px 20px 80px; }
   h1 { font-size: 34px; line-height: 1.15; margin: 0 0 10px; letter-spacing: -0.01em; }
   h2 { font-size: 24px; line-height: 1.25; margin: 56px 0 10px; padding-top: 8px; }
   h3 { font-size: 18px; margin: 30px 0 6px; }
@@ -71,18 +71,76 @@
   .hit { fill: transparent; cursor: default; }
   .hit:focus { outline: none; }
   footer { font-size: 14px; color: var(--text-secondary); border-top: 1px solid var(--border); margin-top: 60px; padding-top: 16px; }
+  /* top of the page: a dark "stone" band that leads into the sound model (same colours as the model) */
+  .hero { background: #14161a; color: #e6e8ec; border-bottom: 1px solid #2e333c; }
+  .hero a { color: inherit; }
+  .hero-in { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 14px 0; font-size: 15px; }
+  .top .brand { font-weight: 650; text-decoration: none; white-space: nowrap; }
+  .top nav { all: unset; display: flex; gap: 4px; flex-wrap: wrap; }
+  .top nav a { text-decoration: none; padding: 6px 10px; border-radius: 7px; color: #c3c8d1; }
+  .top nav a:hover { background: #262b33; color: #fff; }
+  .hero-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 44px; align-items: center; padding: 30px 0 52px; }
+  .hero h1 { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; font-weight: 600;
+             font-size: clamp(31px, 4.3vw, 46px); line-height: 1.08; letter-spacing: -0.01em; margin: 0 0 16px; }
+  .hero .lead { color: #c3c8d1; font-size: 18px; line-height: 1.55; margin: 0 0 24px; max-width: 34em; }
+  .cta { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn { display: inline-block; padding: 12px 18px; border-radius: 9px; font-weight: 650; font-size: 16px; text-decoration: none;
+         border: 1px solid #4a505c; color: #e6e8ec; }
+  .btn:hover { border-color: #8a919e; }
+  .btn.primary { background: #e8c268; border-color: #e8c268; color: #1a1a1a; }
+  .btn.primary:hover { background: #f2d184; border-color: #f2d184; }
+  .hero .hint { color: #9aa1ad; font-size: 14px; margin: 14px 0 0; max-width: 34em; }
+  .shot { display: block; text-decoration: none; }
+  .shot img { display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid #3a404b; }
+  .shot:hover img { border-color: #e8c268; }
+  .shot-cap { display: block; margin-top: 10px; font-size: 14px; color: #9aa1ad; }
+  .hero a:focus-visible, .btn:focus-visible { outline: 2px solid #e8c268; outline-offset: 3px; }
+  #short { scroll-margin-top: 16px; }
+  @media (max-width: 860px) {
+    .hero-grid { grid-template-columns: 1fr; gap: 28px; padding: 18px 0 36px; }
+  }
+  @media (max-width: 480px) {
+    .top { flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 0 4px; }
+    .top nav { margin-left: -10px; }
+  }
 </style>
 </head>
 <body>
+<header class="hero">
+  <div class="hero-in">
+    <div class="top">
+      <a class="brand" href="./">Barabar caves</a>
+      <nav aria-label="Main">
+        <a href="#short">Findings</a>
+        <a href="./viewer/">3D sound model</a>
+        <a href="https://github.com/SergiySev/barabar-caves-acoustics">Code</a>
+      </nav>
+    </div>
+    <div class="hero-grid">
+      <div>
+        <h1>Barabar caves: what the measurements say</h1>
+        <p class="lead">About 2,250 years ago, seven caves were cut into granite in Bihar, India. Their walls shine like mirrors, and a clap inside rings for many seconds. Here you can hear one of these caves in your browser, and read what the measurements really show.</p>
+        <div class="cta">
+          <a class="btn primary" href="./viewer/">Open the 3D sound model</a>
+          <a class="btn" href="#short">Read the findings</a>
+        </div>
+        <p class="hint">The model runs in your browser, with nothing to install. Use headphones: most of the sound is very low.</p>
+      </div>
+      <a class="shot" href="./viewer/" aria-label="Open the 3D sound model of the Sudama cave">
+        <img src="./assets/viewer-preview.jpg" width="800" height="450" alt="The 3D sound model: a cut-open view of the Sudama cave with a coloured loudness map on the floor, a sound source, a listener, and a panel of sound controls.">
+        <span class="shot-cap">The Sudama cave in the sound model. Move the source and the listener, then sing, clap or pop a balloon.</span>
+      </a>
+    </div>
+  </div>
+</header>
 <main>
 
-<h1>Barabar caves: what the measurements say</h1>
-<p class="lead">An independent re-check of the published measurements of the Barabar and Nagarjuni rock-cut caves in Bihar, India (3rd century BCE). It covers sound, sizes, doors, the lean of the walls, the site and the sun.</p>
-<p class="by">By <a href="https://github.com/SergiySev">SergiySev</a>, December 2026.
-The calculations were made with the help of Claude, an AI model by Anthropic. No independent expert has checked them. Code and data: <a href="https://github.com/SergiySev/barabar-caves-acoustics">github.com/SergiySev/barabar-caves-acoustics</a>.
-You can also <a href="./viewer/">open the 3D sound model of the Sudama cave</a>.</p>
+<p class="by" style="border-top:0;padding-top:0;margin-top:0">An independent re-check of the published measurements of the Barabar and Nagarjuni caves: sound, sizes, doors, the lean of the walls, the site and the sun.
+By <a href="https://github.com/SergiySev">SergiySev</a>, December 2026.
+The calculations were made with the help of Claude, an AI model by Anthropic. No independent expert has checked them. Code and data: <a href="https://github.com/SergiySev/barabar-caves-acoustics">github.com/SergiySev/barabar-caves-acoustics</a>.</p>
 
-<div class="box key">
+<div class="box key" id="short">
 <h3 style="margin-top:2px">In short</h3>
 <ul>
   <li><b>The sound is explained by the shape.</b> Resonances computed from phone 3D scans match the measured ones within 0.1 to 0.6 Hz. Hard walls and geometry are enough.</li>

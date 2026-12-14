@@ -13,6 +13,8 @@ This project asks simple questions and answers them with numbers:
 - Was the long echo wanted?
 - Do the doors face the sun?
 
+[![The 3D sound model of the Sudama cave](assets/viewer-preview.jpg)](https://sergiysev.github.io/barabar-caves-acoustics/viewer/)
+
 ## Read it online
 
 - **Findings:** <https://sergiysev.github.io/barabar-caves-acoustics/>
