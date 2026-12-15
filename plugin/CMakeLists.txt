@@ -23,6 +23,7 @@ FetchContent_MakeAvailable (JUCE)
 set (PLUGIN_SOURCES
     src/CaveReverb.cpp
     src/Echo.cpp
+    src/PluginEditor.cpp
     src/PluginProcessor.cpp
     src/TailConvolver.cpp)
 set (JUCE_PARTS
@@ -72,6 +73,7 @@ target_sources (SudamaCaveTests PRIVATE
     ${PLUGIN_SOURCES}
     tests/Main.cpp
     tests/EchoTests.cpp
+    tests/EditorTests.cpp
     tests/CaveReverbTests.cpp
     tests/ProcessorTests.cpp
     tests/SpeedTests.cpp)

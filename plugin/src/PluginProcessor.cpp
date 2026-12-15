@@ -1,4 +1,5 @@
 #include "PluginProcessor.h"
+#include "PluginEditor.h"
 
 static juce::AudioProcessorValueTreeState::ParameterLayout makeParameters()
 {
@@ -128,7 +129,7 @@ void SudamaCaveProcessor::setStateInformation (const void* data, int size)
 
 juce::AudioProcessorEditor* SudamaCaveProcessor::createEditor()
 {
-    return new juce::GenericAudioProcessorEditor (*this);
+    return new SudamaCaveEditor (*this);
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new SudamaCaveProcessor(); }
