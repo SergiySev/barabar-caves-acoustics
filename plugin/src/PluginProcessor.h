@@ -38,7 +38,7 @@ public:
     void changeProgramName (int, const juce::String&) override {}
 
 private:
-    void sendRequest();
+    void sendRequest();                          // from any thread
     void setGainTargets (bool bypassed);
     void process (juce::AudioBuffer<float>&, bool bypassed);
 

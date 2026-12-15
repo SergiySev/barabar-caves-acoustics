@@ -318,6 +318,20 @@ struct CaveReverbTests : juce::UnitTest
             expectLessThan (cave.getNumSwitches(), 11);
         }
 
+        beginTest ("export: a position that changes all the time does not fill the memory");
+        {
+            CaveReverb cave (echoFolder());
+            cave.setOffline (true);
+            cave.prepare (48000, 480);
+            int most = 0;
+            run (cave, tone (330, 48000, 0.3), 480, [&] (int number)
+            {
+                cave.request ({ allPositions[number % 3], 0.5f });
+                most = juce::jmax (most, cave.getNumVoices());
+            });
+            expectLessOrEqual (most, 12);
+        }
+
         beginTest ("export: moving controls in silence costs nothing, and the first sound gets the newest setting");
         {
             CaveReverb cave (echoFolder());

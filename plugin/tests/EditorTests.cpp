@@ -65,6 +65,9 @@ struct EditorTests : juce::UnitTest
                 expect (slider != nullptr, title);
                 if (slider == nullptr) return;
                 expect (shows (*window, title));
+                for (auto* child : window->getChildren())     // VoiceOver reads the slider, so it must not read the label too
+                    if (auto* label = dynamic_cast<juce::Label*> (child); label != nullptr && label->getText() == title)
+                        expect (! label->isAccessible());
                 expect (slider->getTooltip().isNotEmpty());
                 expectEquals (slider->getTextFromValue (slider->getValue()), juce::String (text));
                 const double middle = slider->proportionOfLengthToValue (0.5);

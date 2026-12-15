@@ -7,6 +7,7 @@ SudamaCaveEditor::Row::Row (SudamaCaveEditor& window, const char* id, const juce
 {
     const auto words = window.plugin.params.getParameter (id)->getName (100);
     window.addLabel (name, words, 16.0f, text);
+    name.setAccessible (false);             // VoiceOver reads the title of the slider
     window.addAndMakeVisible (slider);       // first, so the text box gets our colours
     slider.setTitle (words);
     slider.setTooltip (helpText);
@@ -62,6 +63,7 @@ SudamaCaveEditor::SudamaCaveEditor (SudamaCaveProcessor& p)
                                  std::pair { "mix", "0% is only your sound, 100% is only the cave." } })
         rows.push_back (std::make_unique<Row> (*this, id, helpText));
 
+    setOpaque (true);
     setResizable (false, false);
     setSize (480, 396);
 }

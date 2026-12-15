@@ -23,6 +23,7 @@ struct Echo
     double sampleRate = 0;
     double lowT60 = 0;                  // echo time of the low notes (below 100 Hz) in seconds
     std::vector<Resonance> resonances;  // they are part of the samples
+    std::vector<double> loudness;       // of the middle echo, for each 50 ms: power of pink noise, weighted like hearing
 };
 
 // Reads one echo file and its list of resonances. Empty if a file is missing or damaged.
@@ -34,7 +35,7 @@ juce::File bundledEchoFolder();
 // Extra loss (per second, for the amplitude) that shortens lowT60 to decay * lowT60
 double extraDecayRate (double decay, double lowT60);
 
-// Makes the echo shorter (decay 1 = the real cave), then scales it so every middle echo has the same energy
+// Makes the echo shorter (decay 1 = the real cave), then scales it so every middle echo is equally loud
 void shapeEcho (Echo&, double decay);
 
 // Lowers the resonances that make a steady tone more than 15 dB louder. amount 1: down to 15 dB, 0.5: half of the way.

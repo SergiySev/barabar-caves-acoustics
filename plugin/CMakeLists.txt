@@ -13,6 +13,11 @@ if (NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set (CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
 
+# JUCE hides its names in C++ files, but not in Objective-C++ files. On a Mac, JUCE itself is Objective-C++.
+# Without this, two JUCE plugins in one music app could mix up their code.
+set (CMAKE_OBJC_VISIBILITY_PRESET hidden)
+set (CMAKE_OBJCXX_VISIBILITY_PRESET hidden)
+
 # JUCE 9.0.7. For a local copy: -DFETCHCONTENT_SOURCE_DIR_JUCE=<folder>
 include (FetchContent)
 FetchContent_Declare (JUCE
@@ -58,13 +63,15 @@ target_compile_definitions (SudamaCave PUBLIC ${JUCE_OPTIONS})
 target_link_libraries (SudamaCave PRIVATE ${JUCE_PARTS})
 
 # The echo files are separate files in each bundle, because they have their own licence.
-# PRE_LINK: they must be there before the bundle is signed.
+# PRE_LINK: they must be there before the bundle is signed. LINK_DEPENDS: a changed echo file starts this step again.
+file (GLOB ECHO_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/resources/*")
 foreach (format AU VST3 Standalone)
     set (target SudamaCave_${format})
     add_custom_command (TARGET ${target} PRE_LINK
         COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${CMAKE_CURRENT_SOURCE_DIR}/resources" "$<TARGET_BUNDLE_CONTENT_DIR:${target}>/Resources"
         VERBATIM)
+    set_property (TARGET ${target} APPEND PROPERTY LINK_DEPENDS ${ECHO_FILES})
 endforeach()
 
 # JUCE signs the AU and the VST3, but not the app

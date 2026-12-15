@@ -1,14 +1,18 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 
+// "12,5 ms" is 12.5
+static float numberIn (const juce::String& s) { return s.replaceCharacter (',', '.').getFloatValue(); }
+
 static juce::AudioProcessorValueTreeState::ParameterLayout makeParameters()
 {
     const auto percent = juce::AudioParameterFloatAttributes()
         .withStringFromValueFunction ([] (float v, int) { return juce::String (juce::roundToInt (v * 100)) + "%"; })
-        .withValueFromStringFunction ([] (const juce::String& s) { return s.getFloatValue() / 100.0f; });
+        .withValueFromStringFunction ([] (const juce::String& s) { return numberIn (s) / 100.0f; });
 
     const auto milliseconds = juce::AudioParameterFloatAttributes()
-        .withStringFromValueFunction ([] (float v, int) { return juce::String (juce::roundToInt (v)) + " ms"; });
+        .withStringFromValueFunction ([] (float v, int) { return juce::String (juce::roundToInt (v)) + " ms"; })
+        .withValueFromStringFunction ([] (const juce::String& s) { return numberIn (s); });
 
     // "Off" at one end of a filter
     auto pitch = [] (float off)
@@ -17,16 +21,17 @@ static juce::AudioProcessorValueTreeState::ParameterLayout makeParameters()
             .withStringFromValueFunction ([off] (float v, int)
             {
                 return juce::exactlyEqual (v, off) ? juce::String ("Off")
-                     : v < 1000 ? juce::String (juce::roundToInt (v)) + " Hz"
+                     : juce::roundToInt (v) < 1000 ? juce::String (juce::roundToInt (v)) + " Hz"
                      : juce::String (v / 1000, 1) + " kHz";
             })
             .withValueFromStringFunction ([off] (const juce::String& s)
             {
-                const float number = s.replaceCharacter (',', '.').getFloatValue();
+                const float number = numberIn (s);
                 if (number <= 0)                                // "Off", or no number
                     return off;
                 // "8" in High cut can only mean 8 kHz
-                const bool kilo = s.containsIgnoreCase ("k") || (juce::exactlyEqual (off, CutFilters::highCutOff) && number < 100);
+                const bool kilo = s.containsIgnoreCase ("k")
+                               || (juce::exactlyEqual (off, CutFilters::highCutOff) && number < 100 && ! s.containsIgnoreCase ("hz"));
                 return kilo ? number * 1000 : number;
             });
     };
@@ -86,22 +91,26 @@ bool SudamaCaveProcessor::isBusesLayoutSupported (const BusesLayout& layouts) co
 
 void SudamaCaveProcessor::sendRequest()
 {
-    cave.setOffline (isNonRealtime());
     cave.request ({ (Position) juce::jlimit (0, 2, juce::roundToInt (position.load())), decay, tame });
 }
 
 void SudamaCaveProcessor::setGainTargets (bool bypassed)
 {
     // Your sound and the echo are different signals, so these gains keep the loudness about equal
-    const bool dryOnly = bypassed || ! cave.isUsable() || mix <= 0.0f;
-    const bool wetOnly = ! dryOnly && mix >= 1.0f;
-    const float angle = mix * juce::MathConstants<float>::halfPi;
+    const float amount = mix;
+    const bool dryOnly = bypassed || ! cave.isUsable() || amount <= 0.0f;
+    const bool wetOnly = ! dryOnly && amount >= 1.0f;
+    const float angle = amount * juce::MathConstants<float>::halfPi;
     dryGain.setTargetValue (dryOnly ? 1.0f : wetOnly ? 0.0f : std::cos (angle));
     wetGain.setTargetValue (dryOnly ? 0.0f : wetOnly ? 1.0f : std::sin (angle));
 }
 
 void SudamaCaveProcessor::prepareToPlay (double sampleRate, int maxBlock)
 {
+    if (! (sampleRate > 0))
+        return;
+
+    cave.setOffline (isNonRealtime());
     sendRequest();
     cave.prepare (sampleRate, maxBlock, getTotalNumInputChannels() > 1);
     preDelay.prepare (sampleRate);
@@ -117,6 +126,8 @@ void SudamaCaveProcessor::prepareToPlay (double sampleRate, int maxBlock)
 
 void SudamaCaveProcessor::reset()
 {
+    // Some music apps call this while a block is still running. JUCE holds this lock for each block.
+    const juce::ScopedLock noBlockNow (getCallbackLock());
     cave.reset();
     preDelay.reset();
     filters.reset();
@@ -132,6 +143,7 @@ void SudamaCaveProcessor::process (juce::AudioBuffer<float>& audio, bool bypasse
     if (middleSide.getNumSamples() == 0)            // not prepared yet
         return;
 
+    cave.setOffline (isNonRealtime());
     sendRequest();
     setGainTargets (bypassed);
 
@@ -172,10 +184,9 @@ void SudamaCaveProcessor::process (juce::AudioBuffer<float>& audio, bool bypasse
             const float gain = wetGain.getNextValue();
             wetL[i] *= gain;
             wetR[i] *= gain;
-            if (! stereoOut)
-                wetL[i] = wetR[i] = 0.5f * (wetL[i] + wetR[i]);
         }
-        limiter.process (wetL, wetR, n);
+        // A mono output gets the left ear. Both ears together would lose 2.5 dB of the high notes.
+        limiter.process (wetL, stereoOut ? wetR : nullptr, n);
 
         for (int i = 0; i < n; ++i)
         {
@@ -197,7 +208,12 @@ void SudamaCaveProcessor::getStateInformation (juce::MemoryBlock& block)
 void SudamaCaveProcessor::setStateInformation (const void* data, int size)
 {
     if (auto xml = getXmlFromBinary (data, size); xml != nullptr && xml->hasTagName (params.state.getType()))
+    {
+        for (auto* control : xml->getChildIterator())       // a damaged number: use the default
+            if (! std::isfinite (control->getDoubleAttribute ("value")))
+                control->removeAttribute ("value");
         params.replaceState (juce::ValueTree::fromXml (*xml));
+    }
     sendRequest();                                // the echo gets ready before the song plays
 }
 

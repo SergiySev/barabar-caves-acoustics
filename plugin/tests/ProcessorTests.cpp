@@ -1,5 +1,6 @@
 #include "TestTools.h"
 #include "../src/PluginProcessor.h"
+#include <thread>
 using namespace testtools;
 
 namespace
@@ -95,6 +96,11 @@ struct ProcessorTests : juce::UnitTest
             for (auto* words : { "8", "8k", "8 kHz", "8000", "8000 Hz", "8,0 kHz" })
                 expectWithinAbsoluteError (typed ("highcut", words), 8000.0f, 2.0f, words);
             expectWithinAbsoluteError (typed ("highcut", "1,5 kHz"), 1500.0f, 1.0f);
+            expectWithinAbsoluteError (typed ("highcut", "50 Hz"), 1000.0f, 1.0f);     // the lowest value, not Off
+            expectWithinAbsoluteError (typed ("predelay", "12,5 ms"), 12.5f, 0.01f);
+            expectWithinAbsoluteError (typed ("decay", "35,5%"), 0.355f, 1e-4f);
+            set (p, "highcut", 1000); set (p, "lowcut", 999.7f);
+            expectEquals (text ("lowcut"), text ("highcut"));                        // not "1000 Hz"
             expectWithinAbsoluteError (typed ("lowcut", "80"), 80.0f, 0.5f);
             for (auto* words : { "", "abc" })
             {
@@ -293,7 +299,7 @@ struct ProcessorTests : juce::UnitTest
             expectGreaterThan (a.getMagnitude (0, 24000), 0.0f);
             float worst = 0;
             for (int i = 0; i < 24000; ++i)
-                worst = juce::jmax (worst, std::abs (0.5f * (a.getSample (0, i) + a.getSample (1, i)) - b.getSample (0, i)));
+                worst = juce::jmax (worst, std::abs (a.getSample (0, i) - b.getSample (0, i)));      // one ear: adding both ears would lose high notes
             expectLessThan (worst, 1e-5f);
 
             set (wide, "mix", 0);             // the dry sound of a mono track is on both sides
@@ -366,6 +372,55 @@ struct ProcessorTests : juce::UnitTest
             expectEquals (get (p, "highcut"), 20000.0f);
         }
 
+        beginTest ("a damaged song gives no invalid numbers");
+        for (auto* bad : { "-5", "0", "nan", "inf", "1e30" })
+        {
+            juce::XmlElement song ("SudamaCave");
+            for (auto* id : { "position", "decay", "tame", "predelay", "lowcut", "highcut", "mix" })
+            {
+                auto* x = song.createNewChildElement ("PARAM");
+                x->setAttribute ("id", id);
+                x->setAttribute ("value", bad);
+            }
+            juce::MemoryBlock state;
+            juce::AudioProcessor::copyXmlToBinary (song, state);
+            SudamaCaveProcessor p (echoFolder());
+            p.setStateInformation (state.getData(), (int) state.getSize());
+            for (auto* id : { "position", "decay", "tame", "predelay", "lowcut", "highcut", "mix" })
+                expect (std::isfinite (get (p, id)), juce::String (id) + " " + bad);
+            if (juce::String (bad) == "nan")
+                expectEquals (get (p, "mix"), 0.25f);      // the default
+            start (p);
+            expect (allFinite (play (p, noise (2, 4800))), bad);
+        }
+
+        beginTest ("an impossible sample rate does no harm");
+        {
+            SudamaCaveProcessor p (echoFolder());
+            start (p, 0, 0);
+            const auto in = noise (2, 4800);
+            expect (allFinite (play (p, in)));
+            start (p);
+            expect (allFinite (play (p, in)));
+        }
+
+        beginTest ("reset waits until the audio thread is done");
+        {
+            // Some music apps call reset() while a block is still running. They hold this lock for each block.
+            SudamaCaveProcessor p (echoFolder());
+            start (p);
+            std::atomic<bool> done { false };
+            std::thread other;
+            {
+                const juce::ScopedLock block (p.getCallbackLock());
+                other = std::thread ([&] { p.reset(); done = true; });
+                juce::Thread::sleep (200);
+                expect (! done);
+            }
+            other.join();
+            expect (done);
+        }
+
         beginTest ("without echo files your sound is not changed");
         {
             SudamaCaveProcessor p (juce::File ("/nonexistent"));
@@ -408,7 +463,7 @@ struct ProcessorTests : juce::UnitTest
             SudamaCaveProcessor p (echoFolder());
             start (p, 44100, 64);
             const auto out = play (p, noise (2, 44100), 1000);
-            expect (std::isfinite (out.getMagnitude (0, 44100)));
+            expect (allFinite (out) && out.getMagnitude (0, 44100) > 0.0f);
             juce::AudioBuffer<float> empty (2, 0);
             juce::MidiBuffer midi;
             p.processBlock (empty, midi);

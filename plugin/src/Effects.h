@@ -36,6 +36,7 @@ private:
         juce::dsp::StateVariableTPTFilter<float> filter;
         float hz = 0;                                   // moves smoothly to the wanted value
         float amount = 0;                               // 0: off, 1: on
+        int untilMove = 0;                              // samples until the filter gets its next pitch
         void process (float* l, float* r, int n, float wantedHz, bool on, double sampleRate, bool atOnce) noexcept;
     };
     Cut low, high;

@@ -64,7 +64,7 @@ struct EchoTests : juce::UnitTest
             const auto list = echoFolder().getChildFile ("hall.txt").loadFileAsString();
             folder.getChildFile ("hall.txt").replaceWithText (list);
             expect (loadEcho (folder, Position::hall).has_value());
-            for (auto* bad : { "", "# only a comment\n", "34.5 39 1 2\n", "34.5 0 1 2 3 4\n", "34.5 nan 1 2 3 4\n", "-5 39 1 2 3 4\n", "hello a b c d e\n" })
+            for (auto* bad : { "", "# only a comment\n", "34.5 39 1 2\n", "34.5 0 1 2 3 4\n", "34.5 nan 1 2 3 4\n", "34.5 39 nan 2 3 4\n", "-5 39 1 2 3 4\n", "hello a b c d e\n" })
             {
                 folder.getChildFile ("hall.txt").replaceWithText (bad);
                 expect (! loadEcho (folder, Position::hall).has_value(), bad);
@@ -72,14 +72,52 @@ struct EchoTests : juce::UnitTest
             folder.deleteRecursively();
         }
 
-        beginTest ("shaped echoes have equal energy");
+        beginTest ("every position and every decay has the same loudness");
         for (auto p : allPositions)
-            for (double decay : { 1.0, 0.1 })
+            for (double decay : { 1.0, 0.35, 0.1 })
             {
                 auto e = *loadEcho (echoFolder(), p);
                 shapeEcho (e, decay);
-                expectWithinAbsoluteError (energy (middleOf (e.samples)), 1.0, 1e-3);
+                const double db = loudnessDb (e.samples);
+                logMessage ("decay " + juce::String (decay, 2) + ": " + juce::String (db, 2) + " dB");
+                expectWithinAbsoluteError (db, 4.0, 0.3);
             }
+
+        beginTest ("tame leaves the quiet resonances alone");
+        for (auto p : allPositions)
+        {
+            auto e = *loadEcho (echoFolder(), p);
+            shapeEcho (e, 0.35);
+            const auto before = e.resonances;
+            tameEcho (e, 1.0);
+            // A resonance that was made quieter must sit on a pitch that is still loud: near 15 dB
+            int wrong = 0;
+            for (size_t at = 0; at < before.size(); ++at)
+            {
+                const double was = std::hypot (before[at].middle.cosine, before[at].middle.sine), is = std::hypot (e.resonances[at].middle.cosine, e.resonances[at].middle.sine);
+                std::complex<double> all;
+                for (auto& r : e.resonances)
+                    all += std::complex<double> (r.middle.cosine, -r.middle.sine) / std::complex<double> (r.decayRate, juce::MathConstants<double>::twoPi * (e.resonances[at].hz - r.hz));
+                if (is < 0.9 * was && 20 * std::log10 (std::abs (all) * e.sampleRate / 2) < 12) ++wrong;
+            }
+            logMessage ("quiet resonances made quieter: " + juce::String (wrong));
+            expectLessOrEqual (wrong, 15);          // a few next to strong ones
+        }
+
+        beginTest ("a tamed echo still fades out at its end");
+        for (auto p : allPositions)
+        {
+            auto whole = *loadEcho (echoFolder(), p);
+            shapeEcho (whole, 1.0);
+            auto tamed = whole;
+            tameEcho (tamed, 1.0);
+            // the last half second is almost silent in the file, so Tame must not add a sound there
+            for (int c = 0; c < 4; ++c)
+            {
+                const int from = 34 * 48000 + 24000;
+                expectLessThan (tamed.samples.getRMSLevel (c, from, 24000), 1.1f * whole.samples.getRMSLevel (c, from, 24000));
+            }
+        }
 
         beginTest ("decay 100% keeps the real echo");
         for (auto p : allPositions)
@@ -123,10 +161,10 @@ struct EchoTests : juce::UnitTest
                         same = same && juce::exactlyEqual (whole.samples.getSample (c, i), untouched.samples.getSample (c, i));
                 expect (same);
 
-                for (int channel : { 0, 2 })
+                for (int channel : { 0, 1, 2, 3 })
                 {
                     const auto before = loudestLowTone (whole, channel), middle = loudestLowTone (half, channel), after = loudestLowTone (full, channel);
-                    logMessage ("decay " + juce::String (decay, 2) + (channel == 0 ? " middle: " : " side:   ") + juce::String (before.db, 1) + " dB at "
+                    logMessage ("decay " + juce::String (decay, 2) + (channel < 2 ? " middle: " : " side:   ") + juce::String (before.db, 1) + " dB at "
                                 + juce::String (before.hz, 1) + " Hz, tame 50%: " + juce::String (middle.db, 1) + " dB, tame 100%: " + juce::String (after.db, 1) + " dB at " + juce::String (after.hz, 1) + " Hz");
                     expectLessThan (after.db, 20.5);
                     if (decay < 0.5) expectLessThan (after.db, 18.0);
@@ -136,10 +174,13 @@ struct EchoTests : juce::UnitTest
                 }
 
                 // only the low notes change
-                auto difference = highPart (full.samples, 0);
-                const auto high = highPart (whole.samples, 0);
-                for (int c = 0; c < 2; ++c) difference.addFrom (c, 0, high, c, 0, high.getNumSamples(), -1.0f);
-                expectLessThan (10 * std::log10 (energy (difference) / energy (high)), -50.0);
+                for (int first : { 0, 2 })
+                {
+                    auto difference = highPart (full.samples, first);
+                    const auto high = highPart (whole.samples, first);
+                    for (int c = 0; c < 2; ++c) difference.addFrom (c, 0, high, c, 0, high.getNumSamples(), -1.0f);
+                    expectLessThan (10 * std::log10 (energy (difference) / energy (high)), -50.0);
+                }
             }
     }
 };

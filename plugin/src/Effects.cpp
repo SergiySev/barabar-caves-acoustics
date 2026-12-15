@@ -93,7 +93,10 @@ void CutFilters::Cut::process (float* l, float* r, int n, float wantedHz, bool o
         filter.reset();
     }
     if (atOnce || amount <= 0)
+    {
         hz = target;
+        untilMove = 0;
+    }
 
     const float amountStep = (float) (1.0 / (0.02 * sampleRate));
     constexpr int piece = 16;                           // a new pitch for the filter every 16 samples
@@ -101,8 +104,9 @@ void CutFilters::Cut::process (float* l, float* r, int n, float wantedHz, bool o
 
     for (int i = 0; i < n; ++i)
     {
-        if (i % piece == 0)
+        if (--untilMove <= 0)
         {
+            untilMove = piece;
             hz = target * std::pow (hz / target, glide);
             filter.setCutoffFrequency (hz);
         }

@@ -22,6 +22,8 @@ struct EffectsTests : juce::UnitTest
         return p;
     }
 
+    static bool allFinite (const Signal& s) { return std::all_of (s.begin(), s.end(), [] (float v) { return std::isfinite (v); }); }
+
     static float biggestStep (const Signal& s)
     {
         float p = 0;
@@ -129,13 +131,34 @@ struct EffectsTests : juce::UnitTest
             expectLessThan (peak (l), 1.5f);
         }
 
+        beginTest ("filters: a move sounds the same in small and in large blocks");
+        {
+            auto render = [] (int block)
+            {
+                CutFilters filters;
+                filters.prepare (48000);
+                auto l = tone (220, 48000, 1), r = l;
+                for (int pos = 0; pos < 48000; pos += block)
+                    filters.process (l.data() + pos, r.data() + pos, block, pos < 24000 ? 50.0f : 900.0f, CutFilters::highCutOff);
+                return l;
+            };
+            const auto large = render (480);
+            for (int block : { 1, 10, 48 })
+            {
+                const auto small = render (block);
+                float worst = 0;
+                for (size_t i = 0; i < small.size(); ++i) worst = juce::jmax (worst, std::abs (small[i] - large[i]));
+                expectLessThan (worst, 1e-4f);
+            }
+        }
+
         beginTest ("filters: safe at low sample rates");
         {
             CutFilters filters;
             filters.prepare (8000);
             auto l = tone (220, 8000, 1), r = l;
             inBlocks (l, r, [&] (float* a, float* b, int n, int) { filters.process (a, b, n, 1000, 19000); });
-            expect (std::isfinite (peak (l)) && peak (l) < 1.5f);
+            expect (allFinite (l) && allFinite (r) && peak (l) < 1.5f);
         }
 
         beginTest ("limiter: quiet sound is not changed at all");

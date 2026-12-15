@@ -27,6 +27,46 @@ static std::vector<Resonance> loadResonances (const juce::File& file)
     return list;
 }
 
+static constexpr double loudnessStep = 0.05;          // seconds
+static constexpr double echoLoudness = 2.5;           // +4 dB: pink noise gets this much louder in the cave
+
+// Music has more deep than high notes, like pink noise, and we hear high notes better than deep ones (ITU-R BS.1770).
+// With plain energy instead, Doorway would be 3 dB louder than Hall. The filter numbers are for 48 kHz.
+static std::vector<double> measureLoudness (const juce::AudioBuffer<float>& samples, double sampleRate)
+{
+    struct Weighting
+    {
+        double p0 = 0, p1 = 0, p2 = 0, x1 = 0, x2 = 0, y1 = 0, y2 = 0, z1 = 0, z2 = 0;
+        double next (double v)
+        {
+            p0 = 0.99765 * p0 + 0.0990460 * v;                      // pink: -3 dB per octave
+            p1 = 0.96300 * p1 + 0.2965164 * v;
+            p2 = 0.57000 * p2 + 1.0526913 * v;
+            const double x = p0 + p1 + p2 + 0.1848 * v;
+            const double y = 1.53512485958697 * x - 2.69169618940638 * x1 + 1.19839281085285 * x2 + 1.69065929318241 * y1 - 0.73248077421585 * y2;
+            const double z = y - 2 * y1 + y2 + 1.99004745483398 * z1 - 0.99007225036621 * z2;
+            x2 = x1; x1 = x; y2 = y1; y1 = y; z2 = z1; z1 = z;
+            return z * z;
+        }
+    };
+
+    double noise = 0;                                               // the same noise without a cave
+    Weighting click;
+    for (int i = 0; i < 48000; ++i)
+        noise += click.next (i == 0 ? 1.0 : 0.0);
+
+    const int step = juce::jmax (1, juce::roundToInt (loudnessStep * sampleRate));
+    std::vector<double> steps ((size_t) (samples.getNumSamples() / step + 1));
+    for (int c = 0; c < 2; ++c)
+    {
+        Weighting ear;
+        const auto* x = samples.getReadPointer (c);
+        for (int i = 0; i < samples.getNumSamples(); ++i)
+            steps[(size_t) (i / step)] += ear.next (x[i]) / (2 * noise);
+    }
+    return steps;
+}
+
 std::optional<Echo> loadEcho (const juce::File& folder, Position position)
 {
     struct Info { const char* name; double lowT60; };
@@ -45,7 +85,7 @@ std::optional<Echo> loadEcho (const juce::File& folder, Position position)
 
     const auto length = (int) reader->lengthInSamples;
     Echo echo { juce::AudioBuffer<float> (4, length), reader->sampleRate, info.lowT60,
-                loadResonances (folder.getChildFile (juce::String (info.name) + ".txt")) };
+                loadResonances (folder.getChildFile (juce::String (info.name) + ".txt")), {} };
     if (echo.resonances.empty() || ! reader->read (echo.samples.getArrayOfWritePointers(), 4, 0, length))
         return {};
 
@@ -54,6 +94,7 @@ std::optional<Echo> loadEcho (const juce::File& folder, Position position)
     if (! (echo.samples.getMagnitude (length - 2 * tail, tail) > 0.0f))
         return {};
 
+    echo.loudness = measureLoudness (echo.samples, echo.sampleRate);
     return echo;
 }
 
@@ -74,21 +115,18 @@ void shapeEcho (Echo& echo, double decay)
     const double extra = extraDecayRate (juce::jlimit (0.1, 1.0, decay), echo.lowT60);
     const double step = std::exp (-extra / echo.sampleRate);
 
-    double middleEnergy = 0;
     for (int c = 0; c < echo.samples.getNumChannels(); ++c)
     {
         auto* x = echo.samples.getWritePointer (c);
-        double gain = 1.0, energy = 0;
+        double gain = 1.0;
         for (int i = 0; i < length; ++i, gain *= step)
-        {
             x[i] = (float) (x[i] * gain);
-            energy += (double) x[i] * x[i];
-        }
-        if (c < 2)
-            middleEnergy += energy / 2;
     }
 
-    const double gain = middleEnergy > 0 ? std::sqrt (1.0 / middleEnergy) : 1.0;
+    double loudness = 0;
+    for (size_t i = 0; i < echo.loudness.size(); ++i)
+        loudness += echo.loudness[i] * std::exp (-2 * extra * loudnessStep * ((double) i + 0.5));
+    const double gain = loudness > 0 ? std::sqrt (echoLoudness / loudness) : 1.0;
     echo.samples.applyGain ((float) gain);
     for (auto& r : echo.resonances)
     {
@@ -129,7 +167,8 @@ static std::vector<double> tameFactors (const Echo& echo, Resonance::Strength Re
     for (size_t at = 0; at < n; ++at)
     {
         const double db = toneDb (at);
-        target[at] = db - juce::jmin (1.0, amount) * juce::jmax (0.0, db - loudestResonanceDb);
+        // A quiet one may get a little louder when its neighbours go down, because they can hide it
+        target[at] = juce::jmax (loudestResonanceDb, db - juce::jmin (1.0, amount) * (db - loudestResonanceDb));
     }
     for (int round = 0; round < 5; ++round)
         for (size_t at = 0; at < n; ++at)
@@ -183,6 +222,11 @@ void tameEcho (Echo& echo, double amount)
     const int rise = (int) (0.008 * lowRate);
     for (int i = 0; i < rise; ++i)
         remove.applyGain (i, 1, 0.5f - 0.5f * std::cos (juce::MathConstants<float>::pi * (float) i / (float) rise));
+
+    // The echo files fade out over the last 3 seconds (see ir/finish-plugin.mjs)
+    const int fade = juce::jmin (length, (int) (3.0 * lowRate));
+    for (int rest = 1; rest <= fade; ++rest)
+        remove.applyGain (length - rest, 1, 0.5f - 0.5f * std::cos (juce::MathConstants<float>::pi * (float) rest / (float) fade));
 
     const auto wide = resampleEcho (remove, lowRate, echo.sampleRate);
     const int n = juce::jmin (wide.getNumSamples(), echo.samples.getNumSamples());

@@ -6,6 +6,7 @@
 static constexpr double moveSeconds = 0.25;       // the input moves from the old to the new voice
 static constexpr double ringOutSeconds = 2.0;     // the old echo fades out
 static constexpr double decayPauseSeconds = 0.2;  // export: shortest time between two decay changes
+static constexpr size_t mostVoices = 12;          // export: more would need too much memory. A moving decay needs 11.
 static constexpr float loudestInput = 1000.0f;    // +60 dB. Anything above is an error of another plugin.
 
 // Bits 0 to 9: decay in steps of 0.1%. Bits 10 to 16: tame in steps of 1%. Bits 17 and 18: position.
@@ -63,7 +64,7 @@ std::shared_ptr<const CaveReverb::Echoes> CaveReverb::loadEchoes (const juce::Fi
 CaveReverb::CaveReverb (const juce::File& echoFolder)
     : Thread ("Sudama Cave echo"), echoes (loadEchoes (echoFolder)), wanted (makeKey ({})), active (wanted.load())
 {
-    voices.reserve (16);
+    voices.reserve (mostVoices);
 }
 
 CaveReverb::~CaveReverb()
@@ -86,9 +87,10 @@ void CaveReverb::request (const CaveSettings& settings) noexcept
 
 std::unique_ptr<CaveReverb::Voice> CaveReverb::build (Key key)
 {
+    const juce::ScopedNoDenormals noDenormals;
     // A mono track has no side signal: then take only the first two channels
     const auto& original = (*echoes)[(size_t) positionOf (key)];
-    Echo echo { juce::AudioBuffer<float> (2 * numInputs, original.samples.getNumSamples()), original.sampleRate, original.lowT60, original.resonances };
+    Echo echo { juce::AudioBuffer<float> (2 * numInputs, original.samples.getNumSamples()), original.sampleRate, original.lowT60, original.resonances, original.loudness };
     for (int c = 0; c < 2 * numInputs; ++c)
         echo.samples.copyFrom (c, 0, original.samples, c, 0, original.samples.getNumSamples());
     shapeEcho (echo, decayOf (key));
@@ -166,6 +168,8 @@ std::unique_ptr<CaveReverb::Voice> CaveReverb::nextVoice (bool soundNow)
         // Every position change is on time. But a moving decay or tame would need a new voice in every block.
         const bool samePosition = positionOf (key) == positionOf (newest.key);
         if (samePosition && hasHeardSound && voices.size() > 1 && newest.age < decayPause)
+            return {};
+        if (voices.size() >= mostVoices)
             return {};
         return build (key);
     }

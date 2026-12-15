@@ -84,3 +84,15 @@ input ─┬──────────────────────�
 - During export, control moves in silence do not make new echoes. The first sound gets the newest setting.
 - The echo is wide, but it does not follow the pan position: the middle echo is its own singer, so that a mono track
   stays exact. The dry track still gives the direction.
+
+## Changes after the second review
+
+- **Loudness:** the echo is scaled with pink noise, weighted like human hearing (ITU-R BS.1770), not with plain energy.
+  With plain energy, Doorway was about 3 dB louder than Hall. Hall at the start settings did not change. All positions
+  and all Decay values now give the same loudness: 4 dB above the same noise without a cave.
+- **Mono output:** the left ear, not the sum of both ears. The sum lost 2.5 dB of the high notes.
+- **Tame** no longer makes quiet resonances quieter. It also follows the fade at the end of the echo files.
+- **Export:** at most 12 echoes ring at the same time. Only a position that changes all the time reaches this.
+- `reset()` waits for the end of a running block.
+- **Not changed, on purpose:** the limiter has no look-ahead (that needs a delay, and the cave sound grows slowly:
+  about 1% extra distortion). The cave keeps listening during bypass. Deep notes have less width than high notes, as in the cave.

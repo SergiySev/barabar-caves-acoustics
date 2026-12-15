@@ -73,6 +73,41 @@ inline juce::AudioBuffer<float> highPart (const juce::AudioBuffer<float>& b, int
     return out;
 }
 
+// getMagnitude() and jmax() do not see NaN, so look at every sample
+inline bool allFinite (const juce::AudioBuffer<float>& b)
+{
+    for (int c = 0; c < b.getNumChannels(); ++c)
+        for (int i = 0; i < b.getNumSamples(); ++i)
+            if (! std::isfinite (b.getSample (c, i))) return false;
+    return true;
+}
+
+// How loud pink noise gets in the middle echo of a 48 kHz echo, weighted like human hearing (ITU-R BS.1770). 0 dB = as loud as the noise.
+inline double loudnessDb (const juce::AudioBuffer<float>& b)
+{
+    constexpr int order = 21;                                  // 43 s
+    auto power = [] (std::array<double, 3> p, double w)
+    {
+        return std::norm (p[0] + p[1] * std::polar (1.0, -w) + p[2] * std::polar (1.0, -2 * w));
+    };
+    double in = 0, out = 0;
+    for (int c = 0; c < 2; ++c)
+    {
+        std::vector<float> data ((size_t) 2 << order);
+        std::copy_n (b.getReadPointer (c), b.getNumSamples(), data.begin());
+        juce::dsp::FFT (order).performRealOnlyForwardTransform (data.data(), true);
+        for (int i = (int) (20.0 * (1 << order) / 48000); i < (int) (20000.0 * (1 << order) / 48000); ++i)
+        {
+            const double w = juce::MathConstants<double>::twoPi * i / (1 << order);
+            const double weight = power ({ 1.53512485958697, -2.69169618940638, 1.19839281085285 }, w) / power ({ 1, -1.69065929318241, 0.73248077421585 }, w)
+                                * power ({ 1, -2, 1 }, w) / power ({ 1, -1.99004745483398, 0.99007225036621 }, w) / i;
+            in += weight;
+            out += weight * ((double) data[(size_t) (2 * i)] * data[(size_t) (2 * i)] + (double) data[(size_t) (2 * i + 1)] * data[(size_t) (2 * i + 1)]);
+        }
+    }
+    return 10 * std::log10 (out / in);
+}
+
 struct Tone { double hz, db; };
 
 // The steady tone below 200 Hz that gets the loudest in one channel of an echo. 0 dB = as loud as the input.
