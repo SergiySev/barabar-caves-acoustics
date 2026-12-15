@@ -92,6 +92,15 @@ struct ProcessorTests : juce::UnitTest
             expectWithinAbsoluteError (typed ("lowcut", "120 Hz"), 120.0f, 0.5f);
             expectWithinAbsoluteError (typed ("highcut", "6.5 kHz"), 6500.0f, 1.0f);
             expectWithinAbsoluteError (typed ("highcut", "3000"), 3000.0f, 1.0f);
+            for (auto* words : { "8", "8k", "8 kHz", "8000", "8000 Hz", "8,0 kHz" })
+                expectWithinAbsoluteError (typed ("highcut", words), 8000.0f, 2.0f, words);
+            expectWithinAbsoluteError (typed ("highcut", "1,5 kHz"), 1500.0f, 1.0f);
+            expectWithinAbsoluteError (typed ("lowcut", "80"), 80.0f, 0.5f);
+            for (auto* words : { "", "abc" })
+            {
+                expectEquals (typed ("lowcut", words), 20.0f);
+                expectEquals (typed ("highcut", words), 20000.0f);
+            }
             expectEquals (typed ("lowcut", "off"), 20.0f);
             expectEquals (typed ("highcut", "Off"), 20000.0f);
             expectWithinAbsoluteError (typed ("predelay", "35 ms"), 35.0f, 0.01f);
@@ -143,6 +152,23 @@ struct ProcessorTests : juce::UnitTest
             auto sum = left;
             for (int c = 0; c < 2; ++c) sum.addFrom (c, 0, right, c, 0, 96000);
             expectLessThan (differenceDb (both, sum), -60.0);
+
+            // left is middle + side, right is middle - side
+            auto echo = *loadEcho (echoFolder(), Position::hall);
+            shapeEcho (echo, 1.0);
+            auto expected = [&] (float sideSign)
+            {
+                juce::AudioBuffer<float> e (2, 96000);
+                for (int c = 0; c < 2; ++c)
+                {
+                    e.copyFrom (c, 0, echo.samples, c, 0, 96000);
+                    e.addFrom (c, 0, echo.samples, 2 + c, 0, 96000, sideSign);
+                }
+                e.applyGain (0.5f);
+                return e;
+            };
+            expectLessThan (differenceDb (left, expected (1)), -60.0);
+            expectLessThan (differenceDb (right, expected (-1)), -60.0);
         }
 
         beginTest ("pre-delay moves only the echo");
@@ -329,7 +355,9 @@ struct ProcessorTests : juce::UnitTest
             juce::MemoryBlock state;
             juce::AudioProcessor::copyXmlToBinary (old, state);
             SudamaCaveProcessor p (echoFolder());
+            set (p, "tame", 1); set (p, "predelay", 99); set (p, "lowcut", 300); set (p, "highcut", 3000);
             p.setStateInformation (state.getData(), (int) state.getSize());
+            expectEquals (get (p, "predelay"), 0.0f);
             expectEquals (get (p, "position"), 1.0f);
             expectWithinAbsoluteError (get (p, "decay"), 0.6f, 1e-4f);
             expectWithinAbsoluteError (get (p, "mix"), 0.4f, 1e-4f);

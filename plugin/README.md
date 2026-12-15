@@ -24,7 +24,8 @@ Tips:
 - The plugin starts with settings for music. For the real cave, set Decay to 100% and Tame to 0%.
 - The cave has strong resonances. Without Tame, a long deep note can get up to 37 dB louder (34.5 Hz in the Hall).
   A limiter keeps the cave sound at or below 0 dB. It works only on sound above -3 dB.
-- A stereo track stays wide: left and right get different echoes. A mono track uses half the CPU.
+- A stereo track stays wide: left and right get different echoes. But the echo comes from all around, so it does not
+  follow the pan position. A mono track uses half the CPU.
 - The echo has no direct sound of the singer, because your track is the direct sound.
 - In the real cave, Doorway is about 9 dB quieter than Hall. Here all positions have about the same loudness.
 - When you change Position, Decay or Tame, the old echo fades out over 2 seconds. While you play, the next change waits

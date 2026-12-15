@@ -26,7 +26,8 @@ public:
     explicit CaveReverb (const juce::File& echoFolder);
     ~CaveReverb() override;
 
-    bool isUsable() const noexcept { return usable; }       // all three echo files are loaded
+    bool isUsable() const noexcept { return echoes != nullptr; }   // all three echo files are loaded
+    bool sharesEchoesWith (const CaveReverb& other) const noexcept { return echoes != nullptr && echoes == other.echoes; }
 
     void request (const CaveSettings&) noexcept;            // from any thread, never waits
     void setOffline (bool isOffline) noexcept { offline = isOffline; }
@@ -53,14 +54,15 @@ private:
 
     void run() override;
     std::unique_ptr<Voice> build (Key);
-    std::unique_ptr<Voice> nextVoice();
-    void startNextVoice();
+    std::unique_ptr<Voice> nextVoice (bool soundNow);
+    void startNextVoice (bool soundNow);                    // soundNow: the next samples are not silent
     void removeSilentVoices();
     void processChunk (const float* const* inputs, float* wetL, float* wetR, int numSamples);
     void deleteVoices();
 
-    std::array<Echo, 3> echoes;
-    bool usable = false;
+    using Echoes = std::array<Echo, 3>;
+    static std::shared_ptr<const Echoes> loadEchoes (const juce::File& folder);
+    const std::shared_ptr<const Echoes> echoes;             // the same memory for all plugins in the music app (about 80 MB)
     juce::dsp::ProcessSpec spec { 0, 0, 2 };
     int numInputs = 1;                                      // 2: middle and side
 

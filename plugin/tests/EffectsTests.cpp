@@ -97,6 +97,7 @@ struct EffectsTests : juce::UnitTest
                 filters.prepare (rate);
                 auto l = tone (hz, rate, 1), r = l;
                 inBlocks (l, r, [&] (float* a, float* b, int n, int) { filters.process (a, b, n, low, high); });
+                expect (l == r);
                 return juce::Decibels::gainToDecibels (peak (l, l.size() / 2));
             };
             expectWithinAbsoluteError (level (200, 200, CutFilters::highCutOff), -3.0f, 0.2f);

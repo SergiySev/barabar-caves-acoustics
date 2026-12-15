@@ -77,3 +77,10 @@ input ─┬──────────────────────�
 6. Pre-delay, filters and Tame can move while playing, without clicks.
 7. Speed: below 10% of one core, and preparing takes less than 200 ms.
 8. `auval` passes. Sergiy listens.
+
+## Changes after the review
+
+- All copies of the plugin in one music app share the echo files in memory.
+- During export, control moves in silence do not make new echoes. The first sound gets the newest setting.
+- The echo is wide, but it does not follow the pan position: the middle echo is its own singer, so that a mono track
+  stays exact. The dry track still gives the direction.

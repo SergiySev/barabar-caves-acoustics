@@ -1,5 +1,7 @@
 #include "CaveReverb.h"
 #include "Resample.h"
+#include <map>
+#include <mutex>
 
 static constexpr double moveSeconds = 0.25;       // the input moves from the old to the new voice
 static constexpr double ringOutSeconds = 2.0;     // the old echo fades out
@@ -36,17 +38,31 @@ CaveReverb::Voice::Voice (Key k, const juce::AudioBuffer<float>& echo, const juc
     }
 }
 
-CaveReverb::CaveReverb (const juce::File& echoFolder)
-    : Thread ("Sudama Cave echo"), wanted (makeKey ({})), active (wanted.load())
+std::shared_ptr<const CaveReverb::Echoes> CaveReverb::loadEchoes (const juce::File& folder)
 {
-    usable = true;
+    static std::mutex mutex;
+    static std::map<juce::String, std::weak_ptr<const Echoes>> loaded;
+
+    const std::scoped_lock lock (mutex);
+    auto& entry = loaded[folder.getFullPathName()];
+    if (auto inMemory = entry.lock())
+        return inMemory;
+
+    auto fresh = std::make_shared<Echoes>();
     for (auto p : { Position::hall, Position::roundRoom, Position::doorway })
     {
-        if (auto echo = loadEcho (echoFolder, p))
-            echoes[(size_t) p] = std::move (*echo);
-        else
-            usable = false;
+        auto echo = loadEcho (folder, p);
+        if (! echo)
+            return {};
+        (*fresh)[(size_t) p] = std::move (*echo);
     }
+    entry = fresh;
+    return fresh;
+}
+
+CaveReverb::CaveReverb (const juce::File& echoFolder)
+    : Thread ("Sudama Cave echo"), echoes (loadEchoes (echoFolder)), wanted (makeKey ({})), active (wanted.load())
+{
     voices.reserve (16);
 }
 
@@ -70,17 +86,19 @@ void CaveReverb::request (const CaveSettings& settings) noexcept
 
 std::unique_ptr<CaveReverb::Voice> CaveReverb::build (Key key)
 {
-    auto echo = echoes[(size_t) positionOf (key)];
+    // A mono track has no side signal: then take only the first two channels
+    const auto& original = (*echoes)[(size_t) positionOf (key)];
+    Echo echo { juce::AudioBuffer<float> (2 * numInputs, original.samples.getNumSamples()), original.sampleRate, original.lowT60, original.resonances };
+    for (int c = 0; c < 2 * numInputs; ++c)
+        echo.samples.copyFrom (c, 0, original.samples, c, 0, original.samples.getNumSamples());
     shapeEcho (echo, decayOf (key));
     tameEcho (echo, tameOf (key));
-    if (numInputs == 1)                           // a mono track has no side signal
-        echo.samples.setSize (2, echo.samples.getNumSamples(), true);
     return std::make_unique<Voice> (key, resampleEcho (echo.samples, echo.sampleRate, spec.sampleRate), spec);
 }
 
 void CaveReverb::prepare (double sampleRate, int maxBlock, bool stereoInput)
 {
-    if (! usable)
+    if (! isUsable())
         return;
 
     stopThread (-1);
@@ -136,14 +154,14 @@ void CaveReverb::run()
 }
 
 // The voice for a change that can start now, or nothing. Never waits, except during export.
-std::unique_ptr<CaveReverb::Voice> CaveReverb::nextVoice()
+std::unique_ptr<CaveReverb::Voice> CaveReverb::nextVoice (bool soundNow)
 {
     const auto& newest = *voices.back();
 
     if (offline)
     {
         const Key key = wanted;
-        if (key == newest.key)
+        if (key == newest.key || ! (hasHeardSound || soundNow))   // in silence, wait for the last change
             return {};
         // Every position change is on time. But a moving decay or tame would need a new voice in every block.
         const bool samePosition = positionOf (key) == positionOf (newest.key);
@@ -160,9 +178,9 @@ std::unique_ptr<CaveReverb::Voice> CaveReverb::nextVoice()
     return next;
 }
 
-void CaveReverb::startNextVoice()
+void CaveReverb::startNextVoice (bool soundNow)
 {
-    auto next = nextVoice();
+    auto next = nextVoice (soundNow);
     if (next == nullptr)
         return;
 
@@ -201,8 +219,12 @@ void CaveReverb::process (const float* middle, const float* side, float* wetL, f
     for (int pos = 0; pos < numSamples;)
     {
         const int n = juce::jmin (numSamples - pos, (int) spec.maximumBlockSize);
-        startNextVoice();
         const float* inputs[] { middle + pos, numInputs > 1 ? side + pos : nullptr };
+        bool soundNow = false;
+        for (int k = 0; k < numInputs; ++k)
+            for (int i = 0; i < n; ++i)
+                soundNow = soundNow || std::abs (inputs[k][i]) > 0.0f;
+        startNextVoice (soundNow);
         processChunk (inputs, wetL + pos, wetR + pos, n);
         pos += n;
     }

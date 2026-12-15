@@ -318,6 +318,31 @@ struct CaveReverbTests : juce::UnitTest
             expectLessThan (cave.getNumSwitches(), 11);
         }
 
+        beginTest ("export: moving controls in silence costs nothing, and the first sound gets the newest setting");
+        {
+            CaveReverb cave (echoFolder());
+            cave.setOffline (true);
+            cave.request ({ Position::hall, 1.0f });
+            cave.prepare (48000, 480);
+            const auto start = juce::Time::getMillisecondCounterHiRes();
+            run (cave, Signal (48000), 480, [&] (int number) { cave.request ({ Position::hall, 1.0f - 0.005f * (float) number }); });
+            expectLessThan (juce::Time::getMillisecondCounterHiRes() - start, 500.0);
+            cave.request ({ Position::doorway, 0.4f });
+            expectLessThan (clickErrorDb (cave, Position::doorway, 0.4), -60.0);
+        }
+
+        beginTest ("all plugins share the echo files in memory");
+        {
+            CaveReverb a (echoFolder());
+            const auto start = juce::Time::getMillisecondCounterHiRes();
+            CaveReverb b (echoFolder());
+            expectLessThan (juce::Time::getMillisecondCounterHiRes() - start, 5.0);     // loading takes much longer
+            expect (a.isUsable() && b.isUsable());
+            expect (a.sharesEchoesWith (b));
+            CaveReverb missing (juce::File ("/nonexistent"));
+            expect (! missing.isUsable() && a.isUsable());
+        }
+
         beginTest ("the old echo rings on after a change");
         {
             Signal in (48000 * 6);

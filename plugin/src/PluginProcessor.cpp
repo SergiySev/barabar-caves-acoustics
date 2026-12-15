@@ -22,7 +22,12 @@ static juce::AudioProcessorValueTreeState::ParameterLayout makeParameters()
             })
             .withValueFromStringFunction ([off] (const juce::String& s)
             {
-                return s.trim().startsWithIgnoreCase ("off") ? off : s.getFloatValue() * (s.containsIgnoreCase ("k") ? 1000.0f : 1.0f);
+                const float number = s.replaceCharacter (',', '.').getFloatValue();
+                if (number <= 0)                                // "Off", or no number
+                    return off;
+                // "8" in High cut can only mean 8 kHz
+                const bool kilo = s.containsIgnoreCase ("k") || (juce::exactlyEqual (off, CutFilters::highCutOff) && number < 100);
+                return kilo ? number * 1000 : number;
             });
     };
     auto pitchRange = [] (float from, float to)         // each octave gets the same space on the slider

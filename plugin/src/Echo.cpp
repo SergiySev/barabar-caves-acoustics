@@ -150,7 +150,7 @@ void tameEcho (Echo& echo, double amount)
     juce::AudioBuffer<float> remove (2, length);
     remove.clear();
 
-    for (int signal = 0; signal < 2; ++signal)
+    for (int signal = 0; signal < echo.samples.getNumChannels() / 2; ++signal)
     {
         const auto which = signal == 0 ? &Resonance::middle : &Resonance::side;
         const auto keep = tameFactors (echo, which, amount);
