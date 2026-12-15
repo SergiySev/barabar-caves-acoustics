@@ -7,13 +7,48 @@ static juce::AudioProcessorValueTreeState::ParameterLayout makeParameters()
         .withStringFromValueFunction ([] (float v, int) { return juce::String (juce::roundToInt (v * 100)) + "%"; })
         .withValueFromStringFunction ([] (const juce::String& s) { return s.getFloatValue() / 100.0f; });
 
+    const auto milliseconds = juce::AudioParameterFloatAttributes()
+        .withStringFromValueFunction ([] (float v, int) { return juce::String (juce::roundToInt (v)) + " ms"; });
+
+    // "Off" at one end of a filter
+    auto pitch = [] (float off)
+    {
+        return juce::AudioParameterFloatAttributes()
+            .withStringFromValueFunction ([off] (float v, int)
+            {
+                return juce::exactlyEqual (v, off) ? juce::String ("Off")
+                     : v < 1000 ? juce::String (juce::roundToInt (v)) + " Hz"
+                     : juce::String (v / 1000, 1) + " kHz";
+            })
+            .withValueFromStringFunction ([off] (const juce::String& s)
+            {
+                return s.trim().startsWithIgnoreCase ("off") ? off : s.getFloatValue() * (s.containsIgnoreCase ("k") ? 1000.0f : 1.0f);
+            });
+    };
+    auto pitchRange = [] (float from, float to)         // each octave gets the same space on the slider
+    {
+        return juce::NormalisableRange<float> (from, to,
+            [] (float a, float b, float x) { return juce::jlimit (a, b, a * std::pow (b / a, x)); },
+            [] (float a, float b, float v) { return std::log (v / a) / std::log (b / a); },
+            [] (float a, float b, float v) { return juce::jlimit (a, b, v); });
+    };
+
+    // The second number is the plugin version that added the control. Logic needs it.
     return {
         std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "position", 1 }, "Position",
                                                       juce::StringArray { "Hall", "Round room", "Doorway" }, 0),
         std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "decay", 1 }, "Decay",
-                                                     juce::NormalisableRange<float> (0.1f, 1.0f), 1.0f, percent),
+                                                     juce::NormalisableRange<float> (0.1f, 1.0f), 0.35f, percent),
         std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "mix", 1 }, "Mix",
-                                                     juce::NormalisableRange<float> (0.0f, 1.0f), 0.25f, percent)
+                                                     juce::NormalisableRange<float> (0.0f, 1.0f), 0.25f, percent),
+        std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "tame", 2 }, "Tame",
+                                                     juce::NormalisableRange<float> (0.0f, 1.0f), 0.5f, percent),
+        std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "predelay", 2 }, "Pre-delay",
+                                                     juce::NormalisableRange<float> (0.0f, PreDelay::maxMs), 0.0f, milliseconds),
+        std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "lowcut", 2 }, "Low cut",
+                                                     pitchRange (CutFilters::lowCutOff, 1000.0f), CutFilters::lowCutOff, pitch (CutFilters::lowCutOff)),
+        std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "highcut", 2 }, "High cut",
+                                                     pitchRange (1000.0f, CutFilters::highCutOff), CutFilters::highCutOff, pitch (CutFilters::highCutOff))
     };
 }
 
@@ -24,6 +59,10 @@ SudamaCaveProcessor::SudamaCaveProcessor (const juce::File& echoFolder)
       cave (echoFolder),
       position (*params.getRawParameterValue ("position")),
       decay (*params.getRawParameterValue ("decay")),
+      tame (*params.getRawParameterValue ("tame")),
+      preDelayMs (*params.getRawParameterValue ("predelay")),
+      lowCutHz (*params.getRawParameterValue ("lowcut")),
+      highCutHz (*params.getRawParameterValue ("highcut")),
       mix (*params.getRawParameterValue ("mix"))
 {
 }
@@ -43,7 +82,7 @@ bool SudamaCaveProcessor::isBusesLayoutSupported (const BusesLayout& layouts) co
 void SudamaCaveProcessor::sendRequest()
 {
     cave.setOffline (isNonRealtime());
-    cave.request ((Position) juce::jlimit (0, 2, juce::roundToInt (position.load())), decay);
+    cave.request ({ (Position) juce::jlimit (0, 2, juce::roundToInt (position.load())), decay, tame });
 }
 
 void SudamaCaveProcessor::setGainTargets (bool bypassed)
@@ -59,8 +98,11 @@ void SudamaCaveProcessor::setGainTargets (bool bypassed)
 void SudamaCaveProcessor::prepareToPlay (double sampleRate, int maxBlock)
 {
     sendRequest();
-    cave.prepare (sampleRate, maxBlock);
-    mono.setSize (1, juce::jmax (1, maxBlock));
+    cave.prepare (sampleRate, maxBlock, getTotalNumInputChannels() > 1);
+    preDelay.prepare (sampleRate);
+    filters.prepare (sampleRate);
+    limiter.prepare (sampleRate);
+    middleSide.setSize (2, juce::jmax (1, maxBlock));
     wet.setSize (2, juce::jmax (1, maxBlock));
 
     dryGain.reset (sampleRate, 0.02);
@@ -71,6 +113,9 @@ void SudamaCaveProcessor::prepareToPlay (double sampleRate, int maxBlock)
 void SudamaCaveProcessor::reset()
 {
     cave.reset();
+    preDelay.reset();
+    filters.reset();
+    limiter.reset();
     hasHeardSound = false;
 }
 
@@ -79,7 +124,7 @@ void SudamaCaveProcessor::process (juce::AudioBuffer<float>& audio, bool bypasse
     const juce::ScopedNoDenormals noDenormals;
     const bool stereoIn = getTotalNumInputChannels() > 1, stereoOut = getTotalNumOutputChannels() > 1;
 
-    if (mono.getNumSamples() == 0)            // not prepared yet
+    if (middleSide.getNumSamples() == 0)            // not prepared yet
         return;
 
     sendRequest();
@@ -96,33 +141,43 @@ void SudamaCaveProcessor::process (juce::AudioBuffer<float>& audio, bool bypasse
 
     for (int pos = 0; pos < audio.getNumSamples();)
     {
-        const int n = juce::jmin (audio.getNumSamples() - pos, mono.getNumSamples());
+        const int n = juce::jmin (audio.getNumSamples() - pos, middleSide.getNumSamples());
         float* left = audio.getWritePointer (0, pos);
         float* right = stereoOut ? audio.getWritePointer (1, pos) : nullptr;
         if (stereoOut && ! stereoIn)
             juce::FloatVectorOperations::copy (right, left, n);
 
-        // The cave has one sound source
-        mono.copyFrom (0, 0, left, n);
-        if (stereoIn)
-        {
-            mono.addFrom (0, 0, right, n);
-            mono.applyGain (0, 0, n, 0.5f);
-        }
-        cave.process (mono.getReadPointer (0), wet.getWritePointer (0), wet.getWritePointer (1), n);
-
-        const float* wetL = wet.getReadPointer (0);
-        const float* wetR = wet.getReadPointer (1);
+        // The cave hears the middle of the track and the difference between left and right
+        float* middle = middleSide.getWritePointer (0);
+        float* side = middleSide.getWritePointer (1);
         for (int i = 0; i < n; ++i)
         {
-            const float dry = dryGain.getNextValue(), w = wetGain.getNextValue();
+            middle[i] = stereoIn ? 0.5f * (left[i] + right[i]) : left[i];
+            side[i] = stereoIn ? 0.5f * (left[i] - right[i]) : 0.0f;
+        }
+        preDelay.process (middle, side, n, preDelayMs);
+
+        float* wetL = wet.getWritePointer (0);
+        float* wetR = wet.getWritePointer (1);
+        cave.process (middle, side, wetL, wetR, n);
+        filters.process (wetL, wetR, n, lowCutHz, highCutHz);
+
+        for (int i = 0; i < n; ++i)
+        {
+            const float gain = wetGain.getNextValue();
+            wetL[i] *= gain;
+            wetR[i] *= gain;
+            if (! stereoOut)
+                wetL[i] = wetR[i] = 0.5f * (wetL[i] + wetR[i]);
+        }
+        limiter.process (wetL, wetR, n);
+
+        for (int i = 0; i < n; ++i)
+        {
+            const float gain = dryGain.getNextValue();
+            left[i] = gain * left[i] + wetL[i];
             if (stereoOut)
-            {
-                left[i] = dry * left[i] + w * wetL[i];
-                right[i] = dry * right[i] + w * wetR[i];
-            }
-            else
-                left[i] = dry * left[i] + w * 0.5f * (wetL[i] + wetR[i]);
+                right[i] = gain * right[i] + wetR[i];
         }
         pos += n;
     }

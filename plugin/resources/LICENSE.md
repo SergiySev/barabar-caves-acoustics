@@ -8,3 +8,5 @@ Change made: the echo of one click was computed with the sound model for four po
 They carry the same licence: **CC BY-NC-SA 4.0** (https://creativecommons.org/licenses/by-nc-sa/4.0/).
 
 Converted to FLAC for the plugin.
+
+The `.txt` files list the low resonances of the same cave model, under the same licence.

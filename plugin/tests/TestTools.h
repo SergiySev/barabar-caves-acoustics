@@ -1,5 +1,6 @@
 #pragma once
 #include "../src/Echo.h"
+#include <juce_dsp/juce_dsp.h>
 
 namespace testtools
 {
@@ -48,5 +49,47 @@ inline double measureLowT60 (const juce::AudioBuffer<float>& b, double sampleRat
         return (double) i / sampleRate;
     };
     return 2 * (timeAt (35) - timeAt (5));
+}
+
+// The first two channels: the echo of the middle signal
+inline juce::AudioBuffer<float> middleOf (const juce::AudioBuffer<float>& b, int first = 0)
+{
+    juce::AudioBuffer<float> out (2, b.getNumSamples());
+    for (int c = 0; c < 2; ++c) out.copyFrom (c, 0, b, first + c, 0, b.getNumSamples());
+    return out;
+}
+
+// Two channels of a 48 kHz echo, only above 500 Hz (4 filters of 12 dB per octave)
+inline juce::AudioBuffer<float> highPart (const juce::AudioBuffer<float>& b, int first)
+{
+    auto out = middleOf (b, first);
+    for (int c = 0; c < 2; ++c)
+        for (int pass = 0; pass < 4; ++pass)
+        {
+            juce::IIRFilter filter;
+            filter.setCoefficients (juce::IIRCoefficients::makeHighPass (48000, 500));
+            filter.processSamples (out.getWritePointer (c), out.getNumSamples());
+        }
+    return out;
+}
+
+struct Tone { double hz, db; };
+
+// The steady tone below 200 Hz that gets the loudest in one channel of an echo. 0 dB = as loud as the input.
+// Above 207 Hz the statistical part of the cave model starts to mix in, and Tame does not change that part.
+inline Tone loudestLowTone (const Echo& echo, int channel)
+{
+    constexpr int order = 22;                                  // 0.011 Hz steps at 48 kHz
+    std::vector<float> data ((size_t) 2 << order);
+    std::copy_n (echo.samples.getReadPointer (channel), juce::jmin (echo.samples.getNumSamples(), 1 << order), data.begin());
+    juce::dsp::FFT (order).performRealOnlyForwardTransform (data.data(), true);
+    const double step = echo.sampleRate / (1 << order);
+    Tone loudest { 0, -200 };
+    for (int i = (int) (10 / step); i < (int) (200 / step); ++i)
+    {
+        const double db = 20 * std::log10 (std::hypot (data[(size_t) (2 * i)], data[(size_t) (2 * i + 1)]) + 1e-12);
+        if (db > loudest.db) loudest = { i * step, db };
+    }
+    return loudest;
 }
 }

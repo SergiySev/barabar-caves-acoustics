@@ -2,12 +2,22 @@
 
 static const juce::Colour stone (0xff1d1b1a), lightStone (0xff3a3532), text (0xffe8e2d9), quietText (0xffa39b90), accent (0xffd08c4b);
 
+SudamaCaveEditor::Row::Row (SudamaCaveEditor& window, const char* id, const juce::String& helpText)
+    : attachment (window.plugin.params, id, slider)
+{
+    const auto words = window.plugin.params.getParameter (id)->getName (100);
+    window.addLabel (name, words, 16.0f, text);
+    window.addAndMakeVisible (slider);       // first, so the text box gets our colours
+    slider.setTitle (words);
+    slider.setTooltip (helpText);
+    slider.setSliderStyle (juce::Slider::LinearHorizontal);
+    slider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 72, 24);
+}
+
 SudamaCaveEditor::SudamaCaveEditor (SudamaCaveProcessor& p)
-    : AudioProcessorEditor (p),
+    : AudioProcessorEditor (p), plugin (p),
       positionAttachment (*p.params.getParameter ("position"),
-                          [this] (float value) { positions[juce::jlimit (0, 2, juce::roundToInt (value))].setToggleState (true, juce::dontSendNotification); }),
-      decayAttachment (p.params, "decay", decay),
-      mixAttachment (p.params, "mix", mix)
+                          [this] (float value) { positions[juce::jlimit (0, 2, juce::roundToInt (value))].setToggleState (true, juce::dontSendNotification); })
 {
     look.setColour (juce::TextButton::buttonColourId, lightStone);
     look.setColour (juce::TextButton::buttonOnColourId, accent);
@@ -22,8 +32,6 @@ SudamaCaveEditor::SudamaCaveEditor (SudamaCaveProcessor& p)
     setLookAndFeel (&look);
 
     addLabel (title, "Sudama Cave", 24.0f, text);
-    addLabel (decayLabel, "Decay", 16.0f, text);
-    addLabel (mixLabel, "Mix", 16.0f, text);
     addLabel (problem, p.problem(), 14.0f, accent);
     problem.setVisible (p.problem().isNotEmpty());
     addLabel (credit, "3D scan: Benjamin Biard, CC BY-NC-SA 4.0", 12.0f, quietText);
@@ -46,11 +54,16 @@ SudamaCaveEditor::SudamaCaveEditor (SudamaCaveProcessor& p)
     }
     positionAttachment.sendInitialUpdate();
 
-    addSlider (decay, "Decay");
-    addSlider (mix, "Mix");
+    for (auto [id, helpText] : { std::pair { "decay", "How long the echo rings. 100% is the real cave." },
+                                 std::pair { "tame", "Makes the strongest deep notes of the cave quieter. 0% is the real cave." },
+                                 std::pair { "predelay", "A gap before the echo. It keeps a voice clear." },
+                                 std::pair { "lowcut", "Removes deep notes from the cave sound." },
+                                 std::pair { "highcut", "Removes high notes from the cave sound." },
+                                 std::pair { "mix", "0% is only your sound, 100% is only the cave." } })
+        rows.push_back (std::make_unique<Row> (*this, id, helpText));
 
     setResizable (false, false);
-    setSize (480, 260);
+    setSize (480, 396);
 }
 
 SudamaCaveEditor::~SudamaCaveEditor() { setLookAndFeel (nullptr); }
@@ -62,14 +75,6 @@ void SudamaCaveEditor::addLabel (juce::Label& label, const juce::String& words, 
     label.setColour (juce::Label::textColourId, colour);
     label.setBorderSize ({});
     addAndMakeVisible (label);
-}
-
-void SudamaCaveEditor::addSlider (juce::Slider& slider, const juce::String& name)
-{
-    addAndMakeVisible (slider);       // first, so the text box gets our colours
-    slider.setTitle (name);
-    slider.setSliderStyle (juce::Slider::LinearHorizontal);
-    slider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 56, 24);
 }
 
 void SudamaCaveEditor::paint (juce::Graphics& g) { g.fillAll (stone); }
@@ -86,11 +91,11 @@ void SudamaCaveEditor::resized()
         button.setBounds (buttons.removeFromLeft (width));
     area.removeFromTop (14);
 
-    for (auto [label, slider] : { std::pair { &decayLabel, &decay }, std::pair { &mixLabel, &mix } })
+    for (auto& row : rows)
     {
-        auto row = area.removeFromTop (34);
-        label->setBounds (row.removeFromLeft (64));
-        slider->setBounds (row);
+        auto line = area.removeFromTop (34);
+        row->name.setBounds (line.removeFromLeft (84));
+        row->slider.setBounds (line);
     }
 
     credit.setBounds (area.removeFromBottom (16));

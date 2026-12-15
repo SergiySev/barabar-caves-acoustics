@@ -13,9 +13,11 @@ public:
     static constexpr int partSize = 4096;
     static constexpr int tailStart = 2 * partSize;
 
-    explicit TailConvolver (const juce::AudioBuffer<float>& wholeEcho);   // stereo
+    // 2 channels (left, right) for one input signal, or 4 channels (left, right, left, right) for two input signals
+    explicit TailConvolver (const juce::AudioBuffer<float>& wholeEcho);
 
-    void process (const float* monoIn, float* addToL, float* addToR, int numSamples) noexcept;
+    // inputs: one pointer for each input signal
+    void process (const float* const* inputs, float* addToL, float* addToR, int numSamples) noexcept;
     void reset();
 
 private:
@@ -31,11 +33,11 @@ private:
     void finishBlock() noexcept;
 
     juce::dsp::FFT fft { fftOrder };
-    int numParts = 0;
-    Spectra echoSpectra;                  // left parts, then right parts
-    Spectra inputSpectra;                 // ring of the last numParts input blocks
+    int numParts = 0, numInputs = 1;
+    Spectra echoSpectra;                  // all parts of channel 0, then of channel 1, ...
+    Spectra inputSpectra;                 // for each input: ring of the last numParts blocks
     Spectra sum;                          // left and right result, while it is being computed
-    std::vector<float> input;             // the block before, and the current block
+    std::vector<float> input;             // for each input: the block before, and the current block
     std::vector<float> work;
     juce::AudioBuffer<float> playing { 2, partSize };
     int newest = 0, position = 0, partsDone = 0;

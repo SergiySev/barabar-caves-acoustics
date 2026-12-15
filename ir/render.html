@@ -88,6 +88,40 @@ try {
     for (let i = 0; i < L.length; i++) { out[2 * i] = L[i]; out[2 * i + 1] = R[i]; }
     return { out, los };
   }
+  if (location.search === '?plugin') {
+    // No direct sound: the plugin adds the echo to the track, and the track is the direct sound.
+    // Middle: one singer, as above. Side: half the difference of two singers, 0.8 m to the left and right.
+    const post_ = MessagePort.prototype.postMessage;
+    let modes, gains;
+    MessagePort.prototype.postMessage = function (m, ...r) {
+      if (m?.type === 'modes') modes = { freq: [...m.freq], t60: [...m.t60] };
+      if (m?.type === 'gains') gains = { gs: [...m.gs], gr: [...m.gr] };
+      return post_.call(this, m, ...r);
+    };
+    const click = new Float32Array([1]);
+    for (const [name, s, l] of positions.filter(([n]) => !n.startsWith('3'))) {
+      const dx = l.x - s.x, dz = l.z - s.z, f = 0.8 / Math.hypot(dx, dz);
+      const left = { x: s.x - dz * f, y: s.y, z: s.z + dx * f }, right = { x: s.x + dz * f, y: s.y, z: s.z - dx * f };
+      globalThis.lookAt = s;                                          // the listener always faces the middle
+      for (const p of [s, left, right, l]) if (cellAt(p) < 0) throw new Error('position in rock: ' + name);
+      const shapes = {};
+      const part = async (label, from, parts) => {
+        globalThis.parts = parts;
+        await post('/side', label === 'side-tail' ? 'yes' : 'no');
+        await post(`/save/plugin-${name}-${label}`, (await render(from, l, click, 36)).out);
+        shapes[label] = gains;
+      };
+      await part('middle', s, { direct: false });
+      await part('left', left, { direct: false });
+      await part('right', right, { direct: false });
+      await part('side-tail', s, { direct: false, early: false, low: false });
+      await part('low', s, { direct: false, early: false });         // only for checks
+      await post(`/save/modes-${name}`, JSON.stringify({ modes, shapes }));
+      await log(name, 'done. Left', JSON.stringify(left), 'right', JSON.stringify(right));
+    }
+    await post('/done', 'ok');
+    throw new Error('finished');
+  }
   for (const [name, s, l] of positions) {
     if (cellAt(s) < 0 || cellAt(l) < 0) throw new Error('position in rock: ' + name);
     const ir = await render(s, l, new Float32Array([1]), 60);
@@ -97,5 +131,5 @@ try {
     await log(name, 'doorway blocks direct sound:', ir.los);
   }
   await post('/done', 'ok');
-} catch (e) { await log('ERROR', e.stack || e); await post('/done', 'fail'); }
+} catch (e) { if (e.message !== 'finished') await log('ERROR', e.stack || e); await post('/done', 'fail'); }
 </script>

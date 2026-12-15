@@ -42,7 +42,7 @@ struct EditorTests : juce::UnitTest
             SudamaCaveProcessor p (echoFolder());
             std::unique_ptr<juce::AudioProcessorEditor> window (p.createEditor());
             expectEquals (window->getWidth(), 480);
-            expectEquals (window->getHeight(), 260);
+            expectEquals (window->getHeight(), 396);
             expect (! window->isResizable());
             expect (! shows (*window, problemText));
             expect (shows (*window, "3D scan: Benjamin Biard, CC BY-NC-SA 4.0"));
@@ -51,11 +51,28 @@ struct EditorTests : juce::UnitTest
             auto* mix = find<juce::Slider> (*window, "Mix");
             expect (decay != nullptr && mix != nullptr);
             if (decay == nullptr || mix == nullptr) return;
-            expectEquals (decay->getTextFromValue (decay->getValue()), juce::String ("100%"));
+            expectEquals (decay->getTextFromValue (decay->getValue()), juce::String ("35%"));
             expectEquals (mix->getTextFromValue (mix->getValue()), juce::String ("25%"));
             mix->setValue (0.5, juce::sendNotificationSync);
             expectWithinAbsoluteError (p.params.getRawParameterValue ("mix")->load(), 0.5f, 1e-4f);
             savePicture (*window, "window.png");
+
+            struct Control { const char* title; const char* id; const char* text; };
+            for (auto [title, id, text] : { Control { "Tame", "tame", "50%" }, { "Pre-delay", "predelay", "0 ms" },
+                                            { "Low cut", "lowcut", "Off" }, { "High cut", "highcut", "Off" } })
+            {
+                auto* slider = find<juce::Slider> (*window, title);
+                expect (slider != nullptr, title);
+                if (slider == nullptr) return;
+                expect (shows (*window, title));
+                expect (slider->getTooltip().isNotEmpty());
+                expectEquals (slider->getTextFromValue (slider->getValue()), juce::String (text));
+                const double middle = slider->proportionOfLengthToValue (0.5);
+                slider->setValue (middle, juce::sendNotificationSync);
+                expectWithinAbsoluteError ((double) p.params.getRawParameterValue (id)->load() / middle, 1.0, 0.01);
+                expect (window->getLocalBounds().contains (slider->getBounds()) && slider->getWidth() > 200 && slider->getHeight() > 20);
+            }
+            savePicture (*window, "window-changed.png");
         }
 
         beginTest ("position buttons");

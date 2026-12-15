@@ -6,27 +6,38 @@ static constexpr double ringOutSeconds = 2.0;     // the old echo fades out
 static constexpr double decayPauseSeconds = 0.2;  // export: shortest time between two decay changes
 static constexpr float loudestInput = 1000.0f;    // +60 dB. Anything above is an error of another plugin.
 
-static juce::uint32 makeKey (Position position, float decay)
+// Bits 0 to 9: decay in steps of 0.1%. Bits 10 to 16: tame in steps of 1%. Bits 17 and 18: position.
+static juce::uint32 makeKey (const CaveSettings& s)
 {
-    return ((juce::uint32) position << 16) | (juce::uint32) juce::roundToInt (juce::jlimit (0.1f, 1.0f, decay) * 1000.0f);
+    return ((juce::uint32) s.position << 17)
+         | ((juce::uint32) juce::roundToInt (juce::jlimit (0.0f, 1.0f, s.tame) * 100.0f) << 10)
+         | (juce::uint32) juce::roundToInt (juce::jlimit (0.1f, 1.0f, s.decay) * 1000.0f);
 }
+
+static Position positionOf (juce::uint32 key) { return (Position) (key >> 17); }
+static double tameOf (juce::uint32 key) { return (double) ((key >> 10) & 127) / 100.0; }
+static double decayOf (juce::uint32 key) { return (double) (key & 1023) / 1000.0; }
 
 CaveReverb::Voice::Voice (Key k, const juce::AudioBuffer<float>& echo, const juce::dsp::ProcessSpec& format)
     : key (k), tail (echo)
 {
-    juce::AudioBuffer<float> first (2, juce::jmin (TailConvolver::tailStart, echo.getNumSamples()));
-    for (int c = 0; c < 2; ++c)
-        first.copyFrom (c, 0, echo, c, 0, first.getNumSamples());
+    for (int signal = 0; signal < echo.getNumChannels() / 2; ++signal)
+    {
+        juce::AudioBuffer<float> first (2, juce::jmin (TailConvolver::tailStart, echo.getNumSamples()));
+        for (int c = 0; c < 2; ++c)
+            first.copyFrom (c, 0, echo, 2 * signal + c, 0, first.getNumSamples());
 
-    start.loadImpulseResponse (std::move (first), format.sampleRate,
-                               juce::dsp::Convolution::Stereo::yes,
-                               juce::dsp::Convolution::Trim::no,
-                               juce::dsp::Convolution::Normalise::no);
-    start.prepare (format);                       // finishes the loading
+        auto& start = *starts.emplace_back (std::make_unique<juce::dsp::Convolution> (queue));
+        start.loadImpulseResponse (std::move (first), format.sampleRate,
+                                   juce::dsp::Convolution::Stereo::yes,
+                                   juce::dsp::Convolution::Trim::no,
+                                   juce::dsp::Convolution::Normalise::no);
+        start.prepare (format);                   // finishes the loading
+    }
 }
 
 CaveReverb::CaveReverb (const juce::File& echoFolder)
-    : Thread ("Sudama Cave echo"), wanted (makeKey (Position::hall, 1.0f)), active (wanted.load())
+    : Thread ("Sudama Cave echo"), wanted (makeKey ({})), active (wanted.load())
 {
     usable = true;
     for (auto p : { Position::hall, Position::roundRoom, Position::doorway })
@@ -52,26 +63,30 @@ void CaveReverb::deleteVoices()
     voices.clear();
 }
 
-void CaveReverb::request (Position position, float decay) noexcept
+void CaveReverb::request (const CaveSettings& settings) noexcept
 {
-    wanted = makeKey (position, decay);
+    wanted = makeKey (settings);
 }
 
 std::unique_ptr<CaveReverb::Voice> CaveReverb::build (Key key)
 {
-    auto echo = echoes[key >> 16];
-    shapeEcho (echo, (key & 0xffff) / 1000.0);
+    auto echo = echoes[(size_t) positionOf (key)];
+    shapeEcho (echo, decayOf (key));
+    tameEcho (echo, tameOf (key));
+    if (numInputs == 1)                           // a mono track has no side signal
+        echo.samples.setSize (2, echo.samples.getNumSamples(), true);
     return std::make_unique<Voice> (key, resampleEcho (echo.samples, echo.sampleRate, spec.sampleRate), spec);
 }
 
-void CaveReverb::prepare (double sampleRate, int maxBlock)
+void CaveReverb::prepare (double sampleRate, int maxBlock, bool stereoInput)
 {
     if (! usable)
         return;
 
     stopThread (-1);
     const auto blockSize = (juce::uint32) juce::jmax (1, maxBlock);
-    const bool sameFormat = juce::approximatelyEqual (spec.sampleRate, sampleRate) && spec.maximumBlockSize == blockSize;
+    const bool sameFormat = juce::approximatelyEqual (spec.sampleRate, sampleRate) && spec.maximumBlockSize == blockSize
+                         && numInputs == (stereoInput ? 2 : 1);
 
     // Music apps often prepare again with the same settings: then keep the voice
     std::unique_ptr<Voice> newest;
@@ -80,11 +95,13 @@ void CaveReverb::prepare (double sampleRate, int maxBlock)
     deleteVoices();
 
     spec = { sampleRate, blockSize, 2 };
+    numInputs = stereoInput ? 2 : 1;
     moveLength = juce::roundToInt (moveSeconds * sampleRate);
     ringOutLength = juce::roundToInt (ringOutSeconds * sampleRate);
     decayPause = juce::roundToInt (decayPauseSeconds * sampleRate);
-    clean.setSize (1, (int) blockSize);
+    clean.setSize (2, (int) blockSize);
     input.setSize (2, (int) blockSize);
+    both.setSize (2, (int) blockSize);
     output.setSize (2, (int) blockSize);
     share.resize (blockSize);
 
@@ -128,8 +145,8 @@ std::unique_ptr<CaveReverb::Voice> CaveReverb::nextVoice()
         const Key key = wanted;
         if (key == newest.key)
             return {};
-        // Every position change is on time. But a moving decay would need a new voice in every block.
-        const bool samePosition = (key >> 16) == (newest.key >> 16);
+        // Every position change is on time. But a moving decay or tame would need a new voice in every block.
+        const bool samePosition = positionOf (key) == positionOf (newest.key);
         if (samePosition && hasHeardSound && voices.size() > 1 && newest.age < decayPause)
             return {};
         return build (key);
@@ -167,7 +184,7 @@ void CaveReverb::startNextVoice()
     }
 }
 
-void CaveReverb::process (const float* monoIn, float* wetL, float* wetR, int numSamples) noexcept
+void CaveReverb::process (const float* middle, const float* side, float* wetL, float* wetR, int numSamples) noexcept
 {
     const juce::ScopedNoDenormals noDenormals;
 
@@ -185,18 +202,22 @@ void CaveReverb::process (const float* monoIn, float* wetL, float* wetR, int num
     {
         const int n = juce::jmin (numSamples - pos, (int) spec.maximumBlockSize);
         startNextVoice();
-        processChunk (monoIn + pos, wetL + pos, wetR + pos, n);
+        const float* inputs[] { middle + pos, numInputs > 1 ? side + pos : nullptr };
+        processChunk (inputs, wetL + pos, wetR + pos, n);
         pos += n;
     }
 }
 
-void CaveReverb::processChunk (const float* monoIn, float* wetL, float* wetR, int n)
+void CaveReverb::processChunk (const float* const* inputs, float* wetL, float* wetR, int n)
 {
-    auto* in = clean.getWritePointer (0);
-    for (int i = 0; i < n; ++i)
+    for (int k = 0; k < numInputs; ++k)
     {
-        in[i] = std::abs (monoIn[i]) < loudestInput ? monoIn[i] : 0.0f;   // also removes NaN and infinity
-        hasHeardSound = hasHeardSound || std::abs (in[i]) > 0.0f;
+        auto* in = clean.getWritePointer (k);
+        for (int i = 0; i < n; ++i)
+        {
+            in[i] = std::abs (inputs[k][i]) < loudestInput ? inputs[k][i] : 0.0f;   // also removes NaN and infinity
+            hasHeardSound = hasHeardSound || std::abs (in[i]) > 0.0f;
+        }
     }
 
     juce::FloatVectorOperations::clear (wetL, n);
@@ -212,16 +233,24 @@ void CaveReverb::processChunk (const float* monoIn, float* wetL, float* wetR, in
         for (int i = 0; i < n; ++i)
         {
             const float taken = oldest ? 1.0f : juce::jmin (1.0f, (float) (voice.age + i) / (float) moveLength);
-            const float x = in[i] * share[(size_t) i] * taken;
-            input.setSample (0, i, x);
-            input.setSample (1, i, x);
+            for (int k = 0; k < numInputs; ++k)
+                input.setSample (k, i, clean.getSample (k, i) * share[(size_t) i] * taken);
             share[(size_t) i] *= 1.0f - taken;
         }
 
-        const auto inBlock = juce::dsp::AudioBlock<const float> (input).getSubBlock (0, (size_t) n);
-        auto outBlock = juce::dsp::AudioBlock<float> (output).getSubBlock (0, (size_t) n);
-        voice.start.process (juce::dsp::ProcessContextNonReplacing<float> (inBlock, outBlock));
-        voice.tail.process (input.getReadPointer (0), output.getWritePointer (0), output.getWritePointer (1), n);
+        for (int c = 0; c < 2; ++c)
+            output.clear (c, 0, n);
+        for (int k = 0; k < numInputs; ++k)
+        {
+            // The same signal goes into both sides of a stereo echo
+            const float* sides[] { input.getReadPointer (k), input.getReadPointer (k) };
+            const juce::dsp::AudioBlock<const float> inBlock (sides, 2, (size_t) n);
+            auto outBlock = juce::dsp::AudioBlock<float> (both).getSubBlock (0, (size_t) n);
+            voice.starts[(size_t) k]->process (juce::dsp::ProcessContextNonReplacing<float> (inBlock, outBlock));
+            for (int c = 0; c < 2; ++c)
+                output.addFrom (c, 0, both, c, 0, n);
+        }
+        voice.tail.process (input.getArrayOfReadPointers(), output.getWritePointer (0), output.getWritePointer (1), n);
 
         // A voice fades out from the moment when the next one started
         const int sinceNext = isNewest ? 0 : voices[v + 1]->age;
@@ -261,7 +290,8 @@ void CaveReverb::reset()
     for (auto& voice : voices)
     {
         voice->age = 2 * ringOutLength;
-        voice->start.reset();
+        for (auto& start : voice->starts)
+            start->reset();
         voice->tail.reset();
     }
     removeSilentVoices();

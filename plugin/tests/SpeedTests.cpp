@@ -12,13 +12,14 @@ struct SpeedTests : juce::UnitTest
         constexpr int block = 128, second = 48000 / block;
         const double blockMs = 1000.0 * block / 48000;
         juce::Random random (1);
-        std::vector<float> in (block), l (block), r (block);
+        std::vector<float> in (block), side (block), l (block), r (block);
 
         auto measure = [&] (CaveReverb& cave)
         {
-            for (auto& v : in) v = random.nextFloat() - 0.5f;
+            for (auto* signal : { &in, &side })
+                for (auto& v : *signal) v = random.nextFloat() - 0.5f;
             const auto start = juce::Time::getHighResolutionTicks();
-            cave.process (in.data(), l.data(), r.data(), block);
+            cave.process (in.data(), side.data(), l.data(), r.data(), block);
             return 1000 * juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - start);
         };
         auto check = [&] (std::vector<double> times, double maxAverage)
@@ -34,16 +35,16 @@ struct SpeedTests : juce::UnitTest
 
         CaveReverb cave (echoFolder());
         cave.setOffline (true);               // no worker thread work in the middle of the measurement
-        cave.request (Position::hall, 1.0f);
-        cave.prepare (48000, block);
+        cave.request ({ Position::hall, 1.0f, 0.5f });
+        cave.prepare (48000, block, true);
 
         beginTest ("getting ready is fast at every sample rate");
         for (double rate : { 44100.0, 48000.0, 96000.0 })
         {
             CaveReverb other (echoFolder());
-            other.request (Position::hall, 1.0f);
+            other.request ({ Position::hall, 1.0f, 0.5f });
             const auto start = juce::Time::getMillisecondCounterHiRes();
-            other.prepare (rate, block);
+            other.prepare (rate, block, true);
             const auto ms = juce::Time::getMillisecondCounterHiRes() - start;
             logMessage (juce::String (rate) + " Hz: " + juce::String (ms, 0) + " ms");
             expectLessThan (ms, 200.0);
@@ -59,7 +60,7 @@ struct SpeedTests : juce::UnitTest
         times.clear();
         for (int change = 0; change < 12; ++change)
         {
-            cave.request (allPositions[(change + 1) % 3], 1.0f);
+            cave.request ({ allPositions[(change + 1) % 3], 1.0f, 0.5f });
             measure (cave);                   // this block builds the new echo (only during export), so it does not count
             for (int b = 1; b < 2 * second - 1; ++b)
                 times.push_back (measure (cave));

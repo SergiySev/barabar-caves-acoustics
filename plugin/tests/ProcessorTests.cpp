@@ -20,6 +20,9 @@ juce::AudioProcessor::BusesLayout layout (const juce::AudioChannelSet& in, const
     return l;
 }
 
+// Only the cave, as the model makes it
+void realCave (SudamaCaveProcessor& p) { set (p, "decay", 1); set (p, "tame", 0); set (p, "mix", 1); }
+
 void start (SudamaCaveProcessor& p, double rate = 48000, int block = 512)
 {
     p.setRateAndBufferSizeDetails (rate, block);
@@ -71,8 +74,27 @@ struct ProcessorTests : juce::UnitTest
         {
             SudamaCaveProcessor p (echoFolder());
             expectEquals (get (p, "position"), 0.0f);
-            expectEquals (get (p, "decay"), 1.0f);
+            expectWithinAbsoluteError (get (p, "decay"), 0.35f, 1e-6f);
+            expectEquals (get (p, "tame"), 0.5f);
+            expectEquals (get (p, "predelay"), 0.0f);
+            expectEquals (get (p, "lowcut"), 20.0f);
+            expectEquals (get (p, "highcut"), 20000.0f);
             expectEquals (get (p, "mix"), 0.25f);
+            auto text = [&] (const char* id) { return p.params.getParameter (id)->getCurrentValueAsText(); };
+            expectEquals (text ("tame"), juce::String ("50%"));
+            expectEquals (text ("predelay"), juce::String ("0 ms"));
+            expectEquals (text ("lowcut"), juce::String ("Off"));
+            expectEquals (text ("highcut"), juce::String ("Off"));
+            set (p, "lowcut", 120); set (p, "highcut", 6500);
+            expectEquals (text ("lowcut"), juce::String ("120 Hz"));
+            expectEquals (text ("highcut"), juce::String ("6.5 kHz"));
+            auto typed = [&] (const char* id, const char* words) { auto* x = p.params.getParameter (id); return x->convertFrom0to1 (x->getValueForText (words)); };
+            expectWithinAbsoluteError (typed ("lowcut", "120 Hz"), 120.0f, 0.5f);
+            expectWithinAbsoluteError (typed ("highcut", "6.5 kHz"), 6500.0f, 1.0f);
+            expectWithinAbsoluteError (typed ("highcut", "3000"), 3000.0f, 1.0f);
+            expectEquals (typed ("lowcut", "off"), 20.0f);
+            expectEquals (typed ("highcut", "Off"), 20000.0f);
+            expectWithinAbsoluteError (typed ("predelay", "35 ms"), 35.0f, 0.01f);
             expectEquals (p.params.getParameterRange ("decay").start, 0.1f);
             expectEquals (p.params.getParameterRange ("decay").end, 1.0f);
             expectEquals (p.params.getParameter ("position")->getCurrentValueAsText(), juce::String ("Hall"));
@@ -80,7 +102,7 @@ struct ProcessorTests : juce::UnitTest
             expectEquals (p.params.getParameter ("mix")->getValueForText ("40%"), 0.4f);
             expectEquals (p.problem(), juce::String());
             start (p);
-            expectEquals (p.getTailLengthSeconds(), 35.0);
+            expectEquals (p.getTailLengthSeconds(), 35.25);       // the echo and the longest pre-delay
             expectEquals (p.getLatencySamples(), 0);
         }
 
@@ -94,16 +116,132 @@ struct ProcessorTests : juce::UnitTest
             expect (same (out, 0, in, 0) && same (out, 1, in, 1));
         }
 
-        beginTest ("mix 100% is only the cave, and the cave hears mono");
+        beginTest ("stereo: the same sound on both sides gives the middle echo, left and right give different echoes");
+        {
+            auto click = [&] (float left, float right, bool monoTrack)
+            {
+                SudamaCaveProcessor p (echoFolder());
+                if (monoTrack) expect (p.setBusesLayout (layout (mono, stereo)));
+                realCave (p);
+                start (p);
+                juce::AudioBuffer<float> in (monoTrack ? 1 : 2, 96000);
+                in.clear();
+                in.setSample (0, 0, left);
+                if (! monoTrack) in.setSample (1, 0, right);
+                return play (p, in);
+            };
+            const auto monoTrack = click (1, 0, true), both = click (1, 1, false), left = click (1, 0, false), right = click (0, 1, false);
+            auto differenceDb = [] (const juce::AudioBuffer<float>& a, const juce::AudioBuffer<float>& b)
+            {
+                auto d = a;
+                for (int c = 0; c < 2; ++c) d.addFrom (c, 0, b, c, 0, b.getNumSamples(), -1.0f);
+                return 10 * std::log10 (energy (d) / energy (a) + 1e-20);
+            };
+            expectLessThan (differenceDb (both, monoTrack), -60.0);
+            expectGreaterThan (differenceDb (left, right), -3.0);
+            expectWithinAbsoluteError (10 * std::log10 (energy (left) / energy (right)), 0.0, 1.5);
+            auto sum = left;
+            for (int c = 0; c < 2; ++c) sum.addFrom (c, 0, right, c, 0, 96000);
+            expectLessThan (differenceDb (both, sum), -60.0);
+        }
+
+        beginTest ("pre-delay moves only the echo");
+        {
+            auto render = [&] (float ms, float mix)
+            {
+                SudamaCaveProcessor p (echoFolder());
+                realCave (p);
+                set (p, "predelay", ms); set (p, "mix", mix);
+                start (p);
+                juce::AudioBuffer<float> in (2, 48000);
+                in.clear();
+                in.setSample (0, 0, 1);
+                return play (p, in);
+            };
+            const auto now = render (0, 1), later = render (100, 1), mixed = render (100, 0.25f);
+            float worst = 0;
+            for (int i = 0; i < 4800; ++i) worst = juce::jmax (worst, std::abs (later.getSample (0, i)));
+            expectLessThan (worst, 1e-6f);
+            for (int i = 4800; i < 48000; ++i) worst = juce::jmax (worst, std::abs (later.getSample (0, i) - now.getSample (0, i - 4800)));
+            expectLessThan (worst, 1e-5f);
+            expectWithinAbsoluteError (mixed.getSample (0, 0), std::cos (0.25f * juce::MathConstants<float>::halfPi), 1e-5f);
+        }
+
+        beginTest ("the filters change only the cave sound");
+        {
+            auto levelDb = [&] (const char* id, float value, double hz)     // of a steady tone in the cave
+            {
+                SudamaCaveProcessor p (echoFolder());
+                realCave (p);
+                set (p, id, value);
+                start (p);
+                juce::AudioBuffer<float> in (2, 96000);
+                for (int i = 0; i < 96000; ++i)
+                    for (int c = 0; c < 2; ++c) in.setSample (c, i, 0.02f * (float) std::sin (juce::MathConstants<double>::twoPi * hz * i / 48000));
+                const auto out = play (p, in);
+                return juce::Decibels::gainToDecibels (out.getRMSLevel (0, 48000, 48000));
+            };
+            expectWithinAbsoluteError (levelDb ("highcut", 1000, 8000) - levelDb ("mix", 1, 8000), -36.0f, 3.0f);   // 3 octaves
+            expectWithinAbsoluteError (levelDb ("lowcut", 800, 100) - levelDb ("mix", 1, 100), -36.0f, 3.0f);
+            expectWithinAbsoluteError (levelDb ("lowcut", 100, 3000) - levelDb ("mix", 1, 3000), 0.0f, 0.3f);
+
+            SudamaCaveProcessor p (echoFolder());
+            set (p, "mix", 0); set (p, "lowcut", 1000); set (p, "highcut", 1000);
+            start (p);
+            const auto in = noise (2, 48000);
+            const auto out = play (p, in);
+            expect (same (out, 0, in, 0) && same (out, 1, in, 1));
+        }
+
+        beginTest ("the cave sound stays at or below 0 dB, and your sound is not limited");
         {
             SudamaCaveProcessor p (echoFolder());
-            set (p, "mix", 1);
+            realCave (p);
             start (p);
-            auto in = noise (2, 48000);
-            in.copyFrom (1, 0, in, 0, 0, 48000);
-            in.applyGain (1, 0, 48000, -1.0f);
+            juce::AudioBuffer<float> in (2, 48000 * 12);
+            for (int i = 0; i < in.getNumSamples(); ++i)
+                for (int c = 0; c < 2; ++c) in.setSample (c, i, 0.9f * (float) std::sin (juce::MathConstants<double>::twoPi * 34.5 * i / 48000));
             const auto out = play (p, in);
-            expectEquals (out.getMagnitude (0, 48000), 0.0f);
+            expectLessOrEqual (out.getMagnitude (0, in.getNumSamples()), 1.0f);
+            expectGreaterThan (out.getMagnitude (0, in.getNumSamples()), 0.9f);
+
+            set (p, "mix", 0);
+            start (p);
+            auto loud = in;
+            loud.applyGain (4.0f);
+            const auto dry = play (p, loud);
+            expect (same (dry, 0, loud, 0));
+        }
+
+        beginTest ("moving every control while playing makes no click");
+        {
+            auto in = juce::AudioBuffer<float> (2, 48000 * 8);
+            for (int i = 0; i < in.getNumSamples(); ++i)
+                for (int c = 0; c < 2; ++c) in.setSample (c, i, 0.3f * (float) std::sin (juce::MathConstants<double>::twoPi * (c == 0 ? 220 : 330) * i / 48000));
+            auto render = [&] (bool move)
+            {
+                SudamaCaveProcessor p (echoFolder());
+                p.setNonRealtime (true);
+                start (p);
+                juce::Random random (6);
+                juce::AudioBuffer<float> out (in);
+                juce::MidiBuffer midi;
+                for (int pos = 0, number = 0; pos < in.getNumSamples(); pos += 480, ++number)
+                {
+                    if (move && number > 100 && number % 10 == 0)
+                        for (auto* id : { "position", "decay", "tame", "predelay", "lowcut", "highcut", "mix" })
+                            if (random.nextInt (4) == 0) p.params.getParameter (id)->setValueNotifyingHost (random.nextFloat());
+                    juce::AudioBuffer<float> part (out.getArrayOfWritePointers(), 2, pos, 480);
+                    p.processBlock (part, midi);
+                }
+                float step = 0;
+                for (int c = 0; c < 2; ++c)
+                    for (int i = 1; i < out.getNumSamples(); ++i) step = juce::jmax (step, std::abs (out.getSample (c, i) - out.getSample (c, i - 1)));
+                return step;
+            };
+            const float steady = render (false), moving = render (true);
+            logMessage ("biggest step: steady " + juce::String (steady, 4) + ", moving " + juce::String (moving, 4));
+            expectLessThan (moving, 4.0f * steady);       // the cave alone can be louder than the mix at 25%
         }
 
         beginTest ("mono and stereo tracks");
@@ -115,7 +253,8 @@ struct ProcessorTests : juce::UnitTest
             expect (! p.checkBusesLayoutSupported (layout (stereo, mono)));
             expect (! p.checkBusesLayoutSupported (layout (juce::AudioChannelSet::create5point1(), juce::AudioChannelSet::create5point1())));
 
-            const auto in = noise (1, 24000);
+            auto in = noise (1, 24000);
+            in.applyGain (0.2f);              // below the limiter
             SudamaCaveProcessor wide (echoFolder()), narrow (echoFolder());
             expect (wide.setBusesLayout (layout (mono, stereo)));
             expect (narrow.setBusesLayout (layout (mono, mono)));
@@ -144,6 +283,7 @@ struct ProcessorTests : juce::UnitTest
             {
                 SudamaCaveProcessor p (echoFolder());
                 set (p, "position", 2); set (p, "decay", 0.4f); set (p, "mix", 1.0f);
+                set (p, "tame", 0.8f); set (p, "predelay", 30); set (p, "lowcut", 90); set (p, "highcut", 7000);
                 p.getStateInformation (state);
             }
             SudamaCaveProcessor p (echoFolder());
@@ -152,23 +292,50 @@ struct ProcessorTests : juce::UnitTest
             expectEquals (get (p, "position"), 2.0f);
             expectWithinAbsoluteError (get (p, "decay"), 0.4f, 1e-4f);
             expectWithinAbsoluteError (get (p, "mix"), 1.0f, 1e-4f);
+            expectWithinAbsoluteError (get (p, "tame"), 0.8f, 1e-4f);
+            expectWithinAbsoluteError (get (p, "predelay"), 30.0f, 1e-2f);
+            expectWithinAbsoluteError (get (p, "lowcut"), 90.0f, 0.1f);
+            expectWithinAbsoluteError (get (p, "highcut"), 7000.0f, 1.0f);
+            set (p, "predelay", 0); set (p, "lowcut", 20); set (p, "highcut", 20000);   // to compare with the echo file
             if (prepareAgain) start (p);
             else juce::Thread::sleep (1000);  // nothing plays yet: the worker thread gets the echo ready
 
             auto echo = *loadEcho (echoFolder(), Position::doorway);
             shapeEcho (echo, 0.4);
+            tameEcho (echo, 0.8);
             juce::AudioBuffer<float> click (2, echo.samples.getNumSamples());
             click.clear();
             click.setSample (0, 0, 1); click.setSample (1, 0, 1);
             auto out = play (p, click);
             const double loud = energy (out);
             for (int c = 0; c < 2; ++c) out.addFrom (c, 0, echo.samples, c, 0, out.getNumSamples(), -1.0f);
-            expectWithinAbsoluteError (loud, 1.0, 1e-2);
+            expectWithinAbsoluteError (loud / energy (middleOf (echo.samples)), 1.0, 1e-2);
             expectLessThan (10 * std::log10 (energy (out)), -60.0);
 
             const char junk[] = "this is not a saved state";
             p.setStateInformation (junk, sizeof (junk));
             expectEquals (get (p, "position"), 2.0f);
+        }
+
+        beginTest ("a song from the first version opens");
+        {
+            juce::XmlElement old ("SudamaCave");
+            for (auto [id, value] : { std::pair { "position", 1.0 }, std::pair { "decay", 0.6 }, std::pair { "mix", 0.4 } })
+            {
+                auto* x = old.createNewChildElement ("PARAM");
+                x->setAttribute ("id", id);
+                x->setAttribute ("value", value);
+            }
+            juce::MemoryBlock state;
+            juce::AudioProcessor::copyXmlToBinary (old, state);
+            SudamaCaveProcessor p (echoFolder());
+            p.setStateInformation (state.getData(), (int) state.getSize());
+            expectEquals (get (p, "position"), 1.0f);
+            expectWithinAbsoluteError (get (p, "decay"), 0.6f, 1e-4f);
+            expectWithinAbsoluteError (get (p, "mix"), 0.4f, 1e-4f);
+            expectEquals (get (p, "tame"), 0.5f);
+            expectEquals (get (p, "lowcut"), 20.0f);
+            expectEquals (get (p, "highcut"), 20000.0f);
         }
 
         beginTest ("without echo files your sound is not changed");

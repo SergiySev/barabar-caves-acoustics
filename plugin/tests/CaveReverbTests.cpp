@@ -15,7 +15,7 @@ Stereo run (CaveReverb& cave, const Signal& in, int block, std::function<void (i
     for (size_t pos = 0; pos < in.size(); pos += (size_t) block)
     {
         if (beforeBlock) beforeBlock (number++);
-        cave.process (in.data() + pos, out.l.data() + pos, out.r.data() + pos, (int) juce::jmin ((size_t) block, in.size() - pos));
+        cave.process (in.data() + pos, nullptr, out.l.data() + pos, out.r.data() + pos, (int) juce::jmin ((size_t) block, in.size() - pos));
     }
     return out;
 }
@@ -73,7 +73,7 @@ struct CaveReverbTests : juce::UnitTest
         double difference = 0;
         for (size_t i = 0; i < click.size(); ++i)
             difference += std::pow (out.l[i] - echo.samples.getSample (0, (int) i), 2) + std::pow (out.r[i] - echo.samples.getSample (1, (int) i), 2);
-        return 10 * std::log10 (difference / 2 / energy (echo.samples));
+        return 10 * std::log10 (difference / 2 / energy (middleOf (echo.samples)));
     }
 
     void runTest() override
@@ -87,7 +87,7 @@ struct CaveReverbTests : juce::UnitTest
             shapeEcho (echo, 1.0);
             CaveReverb cave (echoFolder());
             expect (cave.isUsable());
-            cave.request (p, 1.0f);
+            cave.request ({ p, 1.0f });
             cave.prepare (48000, block);
             Signal click ((size_t) echo.samples.getNumSamples());
             click[0] = 1.0f;
@@ -95,7 +95,51 @@ struct CaveReverbTests : juce::UnitTest
             double difference = 0;
             for (size_t i = 0; i < click.size(); ++i)
                 difference += std::pow (out.l[i] - echo.samples.getSample (0, (int) i), 2) + std::pow (out.r[i] - echo.samples.getSample (1, (int) i), 2);
-            expectLessThan (10 * std::log10 (difference / 2 / energy (echo.samples)), -60.0);
+            expectLessThan (10 * std::log10 (difference / 2 / energy (middleOf (echo.samples))), -60.0);
+        }
+
+        beginTest ("the side signal has its own echo");
+        for (auto p : allPositions)
+        {
+            auto echo = *loadEcho (echoFolder(), p);
+            shapeEcho (echo, 1.0);
+            CaveReverb cave (echoFolder());
+            cave.request ({ p, 1.0f });
+            cave.prepare (48000, 512, true);
+            const auto length = (size_t) echo.samples.getNumSamples();
+            Signal silence (length), click (length);
+            click[100] = 1.0f;
+            Stereo out { Signal (length), Signal (length) };
+            for (size_t pos = 0; pos < length; pos += 512)
+                cave.process (silence.data() + pos, click.data() + pos, out.l.data() + pos, out.r.data() + pos, (int) juce::jmin ((size_t) 512, length - pos));
+            double difference = 0;
+            for (size_t i = 100; i < length; ++i)
+                difference += std::pow (out.l[i] - echo.samples.getSample (2, (int) i - 100), 2) + std::pow (out.r[i] - echo.samples.getSample (3, (int) i - 100), 2);
+            expectLessThan (10 * std::log10 (difference / 2 / energy (middleOf (echo.samples, 2))), -60.0);
+        }
+
+        beginTest ("tame changes the echo, also while playing");
+        {
+            auto echo = *loadEcho (echoFolder(), Position::hall);
+            shapeEcho (echo, 1.0);
+            auto tamed = echo;
+            tameEcho (tamed, 1.0);
+            CaveReverb cave (echoFolder());
+            cave.setOffline (true);
+            cave.request ({ Position::hall, 1.0f, 0.0f });
+            cave.prepare (48000, 512);
+            cave.request ({ Position::hall, 1.0f, 1.0f });
+            Signal click ((size_t) echo.samples.getNumSamples());
+            click[0] = 1.0f;
+            const auto out = run (cave, click, 512);
+            double difference = 0, wrong = 0;
+            for (size_t i = 0; i < click.size(); ++i)
+            {
+                difference += std::pow (out.l[i] - tamed.samples.getSample (0, (int) i), 2);
+                wrong += std::pow (out.l[i] - echo.samples.getSample (0, (int) i), 2);
+            }
+            expectLessThan (10 * std::log10 (difference), -60.0);
+            expectGreaterThan (10 * std::log10 (wrong), -20.0);
         }
 
         beginTest ("same loudness at all sample rates and block sizes");
@@ -106,7 +150,7 @@ struct CaveReverbTests : juce::UnitTest
                 for (int block : { 32, 128, 2048 })
                 {
                     CaveReverb cave (echoFolder());
-                    cave.request (Position::hall, 0.1f);
+                    cave.request ({ Position::hall, 0.1f });
                     cave.prepare (rate, block);
                     auto in = tone (hz, rate, 4);
                     for (auto& v : in) v *= 0.5f;
@@ -116,9 +160,9 @@ struct CaveReverbTests : juce::UnitTest
                     if (reference <= 0) reference = level;
                     expectWithinAbsoluteError (20 * std::log10 (level / reference), 0.0, 0.5);
 
-                    cave.process (in.data(), nullptr, nullptr, 0);
+                    cave.process (in.data(), nullptr, nullptr, nullptr, 0);
                     Stereo big { Signal ((size_t) (2 * block)), Signal ((size_t) (2 * block)) };
-                    cave.process (in.data(), big.l.data(), big.r.data(), 2 * block);
+                    cave.process (in.data(), nullptr, big.l.data(), big.r.data(), 2 * block);
                     expect (allFinite (big));
                     expectGreaterThan (peak (big.l, (size_t) block), 0.0f);
                 }
@@ -133,7 +177,7 @@ struct CaveReverbTests : juce::UnitTest
                 for (float decay : { 0.1f, 0.5f, 1.0f })
                 {
                     CaveReverb cave (echoFolder());
-                    cave.request (p, decay);
+                    cave.request ({ p, decay });
                     cave.prepare (48000, block);
                     const auto out = run (cave, in, block);
                     for (auto* x : { &out.l, &out.r })
@@ -144,14 +188,14 @@ struct CaveReverbTests : juce::UnitTest
                 }
 
             CaveReverb cave (echoFolder());
-            cave.request (Position::hall, 1.0f);
+            cave.request ({ Position::hall, 1.0f });
             cave.prepare (48000, block);
             juce::Random random (5);
             const auto start = juce::Time::getMillisecondCounterHiRes();
             const auto out = run (cave, in, block, [&] (int number)
             {
                 if (number % 28 == 27)   // every 0.3 s
-                    cave.request (allPositions[random.nextInt (3)], std::array { 0.1f, 0.5f, 1.0f }[(size_t) random.nextInt (3)]);
+                    cave.request ({ allPositions[random.nextInt (3)], std::array { 0.1f, 0.5f, 1.0f }[(size_t) random.nextInt (3)] });
                 const auto due = start + number * block / 48.0;   // real time, so the worker thread can keep up
                 while (juce::Time::getMillisecondCounterHiRes() < due) juce::Thread::sleep (1);
             });
@@ -180,9 +224,9 @@ struct CaveReverbTests : juce::UnitTest
                 {
                     CaveReverb cave (echoFolder());
                     cave.setOffline (true);
-                    cave.request (from.position, from.decay);
+                    cave.request ({ from.position, from.decay });
                     cave.prepare (48000, 480);
-                    return run (cave, in, 480, [&] (int number) { if (number == 300) cave.request (to.position, to.decay); });
+                    return run (cave, in, 480, [&] (int number) { if (number == 300) cave.request ({ to.position, to.decay }); });
                 };
                 std::vector<float> whole, steady;
                 for (auto s : settings)
@@ -209,10 +253,10 @@ struct CaveReverbTests : juce::UnitTest
         {
             CaveReverb cave (echoFolder());
             cave.setOffline (offline);
-            cave.request (Position::hall, 1.0f);
+            cave.request ({ Position::hall, 1.0f });
             cave.prepare (48000, 512);
             run (cave, Signal (5120), 512);                   // silence does not count as sound
-            cave.request (Position::doorway, 0.4f);
+            cave.request ({ Position::doorway, 0.4f });
             if (! offline) juce::Thread::sleep (1000);        // time for the worker thread
             expectLessThan (clickErrorDb (cave, Position::doorway, 0.4), -60.0);
         }
@@ -221,12 +265,12 @@ struct CaveReverbTests : juce::UnitTest
         {
             CaveReverb cave (echoFolder());
             cave.setOffline (true);
-            cave.request (Position::hall, 1.0f);
+            cave.request ({ Position::hall, 1.0f });
             cave.prepare (48000, 512);
             run (cave, tone (220, 48000, 1), 512, [&] (int n)
             {
-                if (n == 60) cave.request (Position::roundRoom, 1.0f);
-                if (n == 92) cave.request (Position::doorway, 1.0f);
+                if (n == 60) cave.request ({ Position::roundRoom, 1.0f });
+                if (n == 92) cave.request ({ Position::doorway, 1.0f });
             });
             cave.reset();
             expectEquals (cave.getNumVoices(), 1);
@@ -240,13 +284,13 @@ struct CaveReverbTests : juce::UnitTest
             {
                 CaveReverb cave (echoFolder());
                 cave.setOffline (true);
-                cave.request (Position::hall, 0.5f);
+                cave.request ({ Position::hall, 0.5f });
                 cave.prepare (48000, 480);
                 return run (cave, in, 480, [&] (int number)
                 {
-                    if (number == 100 && changes > 0) cave.request (Position::roundRoom, 0.5f);
-                    if (number == 102 && changes > 1) cave.request (Position::doorway, 0.5f);
-                    if (number == 150 && changes > 2) cave.request (Position::hall, 0.5f);
+                    if (number == 100 && changes > 0) cave.request ({ Position::roundRoom, 0.5f });
+                    if (number == 102 && changes > 1) cave.request ({ Position::doorway, 0.5f });
+                    if (number == 150 && changes > 2) cave.request ({ Position::hall, 0.5f });
                 });
             };
             std::vector<Stereo> outputs;
@@ -266,9 +310,9 @@ struct CaveReverbTests : juce::UnitTest
         {
             CaveReverb cave (echoFolder());
             cave.setOffline (true);
-            cave.request (Position::hall, 1.0f);
+            cave.request ({ Position::hall, 1.0f });
             cave.prepare (48000, 480);
-            const auto out = run (cave, tone (330, 48000, 2), 480, [&] (int number) { cave.request (Position::hall, 1.0f - 0.004f * (float) number); });
+            const auto out = run (cave, tone (330, 48000, 2), 480, [&] (int number) { cave.request ({ Position::hall, 1.0f - 0.004f * (float) number }); });
             expect (allFinite (out));
             expectGreaterThan (cave.getNumSwitches(), 7);
             expectLessThan (cave.getNumSwitches(), 11);
@@ -283,9 +327,9 @@ struct CaveReverbTests : juce::UnitTest
             {
                 CaveReverb cave (echoFolder());
                 cave.setOffline (true);
-                cave.request (Position::hall, 1.0f);
+                cave.request ({ Position::hall, 1.0f });
                 cave.prepare (48000, 480);
-                auto out = run (cave, in, 480, [&] (int number) { if (change && number == 510) cave.request (Position::doorway, 1.0f); });
+                auto out = run (cave, in, 480, [&] (int number) { if (change && number == 510) cave.request ({ Position::doorway, 1.0f }); });
                 expectEquals (cave.getNumSwitches(), change ? 1 : 0);
                 return out;
             };
@@ -302,9 +346,9 @@ struct CaveReverbTests : juce::UnitTest
             {
                 CaveReverb cave (echoFolder());
                 cave.setOffline (true);
-                cave.request (Position::hall, 0.5f);
+                cave.request ({ Position::hall, 0.5f });
                 cave.prepare (48000, 256);
-                return run (cave, in, 256, [&] (int number) { if (change && number == 100) cave.request (Position::roundRoom, 0.5f); });
+                return run (cave, in, 256, [&] (int number) { if (change && number == 100) cave.request ({ Position::roundRoom, 0.5f }); });
             };
             const auto a = render (true), b = render (true), unchanged = render (false);
             expect (a.l == b.l && a.r == b.r);
@@ -317,7 +361,7 @@ struct CaveReverbTests : juce::UnitTest
         beginTest ("invalid numbers do not stay in the echo");
         {
             CaveReverb cave (echoFolder());
-            cave.request (Position::hall, 1.0f);
+            cave.request ({ Position::hall, 1.0f });
             cave.prepare (48000, 256);
             auto in = tone (220, 48000, 2);
             in[1000] = std::numeric_limits<float>::quiet_NaN();
@@ -336,9 +380,9 @@ struct CaveReverbTests : juce::UnitTest
         {
             CaveReverb cave (echoFolder());
             cave.setOffline (true);
-            cave.request (Position::hall, 1.0f);
+            cave.request ({ Position::hall, 1.0f });
             cave.prepare (48000, 256);
-            run (cave, tone (220, 48000, 2), 256, [&] (int n) { if (n == 300) cave.request (Position::doorway, 1.0f); });
+            run (cave, tone (220, 48000, 2), 256, [&] (int n) { if (n == 300) cave.request ({ Position::doorway, 1.0f }); });
             cave.reset();
             const auto out = run (cave, Signal (48000), 256);
             expectEquals (peak (out.l), 0.0f);
@@ -350,10 +394,10 @@ struct CaveReverbTests : juce::UnitTest
             CaveReverb cave (juce::File ("/nonexistent"));
             expect (! cave.isUsable());
             cave.prepare (48000, 256);
-            cave.request (Position::doorway, 0.5f);
+            cave.request ({ Position::doorway, 0.5f });
             Stereo out { Signal (256, 1.0f), Signal (256, 1.0f) };
             const auto in = tone (220, 48000, 0.1);
-            cave.process (in.data(), out.l.data(), out.r.data(), 256);
+            cave.process (in.data(), nullptr, out.l.data(), out.r.data(), 256);
             expectEquals (peak (out.l) + peak (out.r), 0.0f);
             cave.reset();
         }

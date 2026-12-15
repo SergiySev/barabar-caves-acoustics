@@ -14,15 +14,21 @@ Above that it is a statistical estimate.
 | **Round room** | Both are in the round room, 2 m apart |
 | **Doorway** | One is in the hall, the other in the round room. The sound goes through the inner doorway. |
 | **Decay** | Makes the echo shorter. 100% is the real cave: low notes ring for more than 30 seconds. |
+| **Tame** | Makes the strongest deep notes of the cave quieter. 0% is the real cave. |
+| **Pre-delay** | A gap of up to 250 ms before the echo. It keeps a voice clear. |
+| **Low cut**, **High cut** | Remove deep or high notes from the cave sound. Your own sound does not change. |
 | **Mix** | How much cave you hear. 0% is only your sound, 100% is only the cave. |
 
 Tips:
 
-- For music, start with Mix at 10% to 25% and Decay at 20% to 50%.
-- Deep notes can get very loud when they meet a resonance of the cave. Turn Mix or the low notes down if this happens.
+- The plugin starts with settings for music. For the real cave, set Decay to 100% and Tame to 0%.
+- The cave has strong resonances. Without Tame, a long deep note can get up to 37 dB louder (34.5 Hz in the Hall).
+  A limiter keeps the cave sound at or below 0 dB. It works only on sound above -3 dB.
+- A stereo track stays wide: left and right get different echoes. A mono track uses half the CPU.
+- The echo has no direct sound of the singer, because your track is the direct sound.
 - In the real cave, Doorway is about 9 dB quieter than Hall. Here all positions have about the same loudness.
-- When you change Position or Decay, the old echo fades out over 2 seconds. While you play, the next change waits
-  for this. In an export, every Position change is on time, and a moving Decay changes in steps of 0.2 seconds.
+- When you change Position, Decay or Tame, the old echo fades out over 2 seconds. While you play, the next change waits
+  for this. In an export, every Position change is on time, and a moving Decay or Tame changes in steps of 0.2 seconds.
 
 ## Build
 
@@ -58,12 +64,24 @@ auval -v aufx Suda Sevs
 
 | File | Job |
 |---|---|
-| `resources/*.flac` | The sound of one click in the cave, 35 s, for each position. Made with `ir/render.mjs` and `ir/finish.mjs`. |
-| `src/Echo` | Loads the echo files and makes them shorter |
+| `resources/*.flac` | The sound of one click in the cave, 35 s, for each position: for the middle of the track, and for the difference between left and right |
+| `resources/*.txt` | The low resonances of the cave: pitch, length and strength. Tame uses them. |
+| `src/Echo` | Loads the echo files, makes them shorter, and lowers strong resonances |
+| `src/Effects` | Pre-delay, filters and limiter |
 | `src/Resample` | Converts the echo files to the sample rate of the song |
 | `src/TailConvolver` | Plays the late part of the echo with evenly spread work |
 | `src/CaveReverb` | Plays the echo and changes it without clicks |
 | `src/PluginProcessor`, `src/PluginEditor` | Controls, saved settings, window |
+
+To make the files in `resources/` again (needs Google Chrome; `<work>` is any empty folder):
+
+```bash
+node ir/render.mjs <work> plugin
+```
+
+```bash
+node ir/finish-plugin.mjs <work>
+```
 
 ## Licences
 

@@ -44,7 +44,7 @@ A mono track uses only the middle echo and half the CPU.
 |---|---|---|---|
 | Position | as before | Hall | |
 | Decay | 10% to 100% | **35%** (was 100%) | as before |
-| Tame | 0% to 100% | 50% | Lowers low resonances that are more than 12 dB louder than the average note. 100% brings them down to +12 dB, 50% takes away half of the extra dB. |
+| Tame | 0% to 100% | 50% | Lowers the low resonances that make a steady tone more than 15 dB louder. 100% brings them down to +15 dB, 50% takes away half of the extra dB. |
 | Pre-delay | 0 to 250 ms | 0 ms | A gap before the echo |
 | Low cut | Off, 20 to 1000 Hz | Off | Removes deep notes from the cave sound, 12 dB per octave |
 | High cut | 1 to 20 kHz, Off | Off | Removes high notes from the cave sound, 12 dB per octave |
@@ -57,7 +57,7 @@ input ─┬──────────────────────�
        └ middle/side ─ pre-delay ─ echo ─ low cut ─ high cut ─ wet gain ─ limiter ┴─ output
 ```
 
-**Limiter:** starts softly at -6 dB, and the cave sound never goes above 0 dB. It does nothing below -6 dB.
+**Limiter:** starts softly at -3 dB, and the cave sound never goes above 0 dB. It does nothing below -3 dB.
 
 **Old songs** open, and keep their Position, Decay and Mix. They will sound a little different.
 
@@ -65,7 +65,11 @@ input ─┬──────────────────────�
 
 1. One click at Tame 0% gives the echo file, for middle and for side (difference below -60 dB).
 2. The direct sound is gone: a mono click has nothing at the time of the direct sound.
-3. Tame 100%: no steady low tone is louder than +15 dB (12 dB, plus 3 dB for neighbours that add up).
+3. Tame 100%: no steady tone below 200 Hz is louder than +18 dB at Decay 35% or less, and +20.5 dB at Decay 100%
+   (15 dB plus what the statistical part adds. Measured: 17.3 and 19.9 dB).
+   *(Changed while building. The first limit was +12 dB. But the echo has peaks of 15 to 20 dB everywhere, so +12 dB
+   would make the bass thinner than the rest. Above 207 Hz the statistical part of the model mixes in. Tame cannot
+   change that part. Its peaks are up to 28 dB at Decay 100%, and the limiter is the protection there.)*
    Tame 0% does not change the echo. Sounds above 500 Hz do not change.
 4. Stereo: a mono track sounds the same as before in stereo and mono setups. Left and right input give different echoes
    with the same loudness.

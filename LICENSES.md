@@ -9,7 +9,7 @@ This repository has several kinds of content. Each has its own licence.
 | Cave scan data | everything in `viewer/data/` | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), see [viewer/data/LICENSE.md](viewer/data/LICENSE.md) |
 | Picture of the sound model | `assets/viewer-preview.jpg` (it shows the cave scan) | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), scan by Benjamin Biard |
 | Plugin code | `plugin/src/`, `plugin/tests/`, `plugin/CMakeLists.txt`, `ir/*.mjs`, `ir/render.html` | MIT, see [LICENSE](LICENSE) |
-| Cave echo files | `plugin/resources/*.flac` | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), see [plugin/resources/LICENSE.md](plugin/resources/LICENSE.md) |
+| Cave echo files | `plugin/resources/*.flac`, `*.txt` | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), see [plugin/resources/LICENSE.md](plugin/resources/LICENSE.md) |
 | The built plugin | not stored here | contains JUCE under [AGPLv3](https://www.gnu.org/licenses/agpl-3.0.html), see [plugin/README.md](plugin/README.md) |
 | three.js | `viewer/lib/` | MIT, see `viewer/lib/LICENSE-three.txt` |
 

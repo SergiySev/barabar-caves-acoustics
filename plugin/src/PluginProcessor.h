@@ -1,5 +1,6 @@
 #pragma once
 #include "CaveReverb.h"
+#include "Effects.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 
 // The plugin: controls, saved settings, and the mix of your sound and the cave
@@ -8,7 +9,7 @@ class SudamaCaveProcessor : public juce::AudioProcessor
 public:
     explicit SudamaCaveProcessor (const juce::File& echoFolder = bundledEchoFolder());
 
-    juce::AudioProcessorValueTreeState params;   // "position", "decay", "mix"
+    juce::AudioProcessorValueTreeState params;   // see makeParameters()
     juce::String problem() const;                // text for the user, empty when all is well
 
     void prepareToPlay (double sampleRate, int maxBlock) override;
@@ -29,7 +30,7 @@ public:
     const juce::String getName() const override { return "Sudama Cave"; }
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
-    double getTailLengthSeconds() const override { return 35.0; }
+    double getTailLengthSeconds() const override { return 35.0 + PreDelay::maxMs / 1000.0; }
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
     void setCurrentProgram (int) override {}
@@ -44,8 +45,15 @@ private:
     CaveReverb cave;
     std::atomic<float>& position;
     std::atomic<float>& decay;
+    std::atomic<float>& tame;
+    std::atomic<float>& preDelayMs;
+    std::atomic<float>& lowCutHz;
+    std::atomic<float>& highCutHz;
     std::atomic<float>& mix;
+    PreDelay preDelay;
+    CutFilters filters;
+    SafetyLimiter limiter;
     juce::SmoothedValue<float> dryGain, wetGain;
     bool hasHeardSound = false;                  // since prepareToPlay or reset
-    juce::AudioBuffer<float> mono, wet;
+    juce::AudioBuffer<float> middleSide, wet;
 };
