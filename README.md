@@ -27,6 +27,7 @@ This project asks simple questions and answers them with numbers:
 | [`index.html`](index.html) | **The findings.** One page with text, tables and charts. Start here. |
 | [`viewer/`](viewer/) | An interactive 3D sound model of the Sudama cave. Move the sound source and the listener, sing, clap, or use your microphone. |
 | [`analysis/`](analysis/) | The Python scripts behind every number. |
+| [`plugin/`](plugin/) | A reverb plugin for music software (macOS, AU and VST3) with the echo of Sudama. |
 
 ## Main results
 
@@ -97,8 +98,8 @@ These scripts need the 3D scans (see the next section). `<scans>` is the folder 
 - **The measurement reports** made for the film project BAM (Jayan Films): geometry, surveying, acoustics,
   stone cutting and roughness. They are sold by the film makers. Only single numbers from them are quoted here.
 
-Only one thing made from a scan is stored here: the reduced mesh of Sudama and the resonances computed from it,
-in `viewer/data/`. It keeps the licence of the scan.
+Two things made from a scan are stored here: the reduced mesh of Sudama with the resonances computed from it,
+in `viewer/data/`, and the echo files computed from these, in `plugin/resources/`. They keep the licence of the scan.
 
 ## Limits
 
