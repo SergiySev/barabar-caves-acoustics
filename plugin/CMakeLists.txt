@@ -65,6 +65,11 @@ foreach (format AU VST3 Standalone)
         VERBATIM)
 endforeach()
 
+# JUCE signs the AU and the VST3, but not the app
+add_custom_command (TARGET SudamaCave_Standalone POST_BUILD
+    COMMAND codesign --force --sign - "$<TARGET_BUNDLE_DIR:SudamaCave_Standalone>"
+    VERBATIM)
+
 # ---------------------------------------------------------------- tests
 enable_testing()
 
