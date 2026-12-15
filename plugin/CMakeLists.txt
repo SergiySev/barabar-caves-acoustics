@@ -25,6 +25,7 @@ set (PLUGIN_SOURCES
     src/Echo.cpp
     src/PluginEditor.cpp
     src/PluginProcessor.cpp
+    src/Resample.cpp
     src/TailConvolver.cpp)
 set (JUCE_PARTS
     juce::juce_audio_utils

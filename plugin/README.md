@@ -21,7 +21,8 @@ Tips:
 - For music, start with Mix at 10% to 25% and Decay at 20% to 50%.
 - Deep notes can get very loud when they meet a resonance of the cave. Turn Mix or the low notes down if this happens.
 - In the real cave, Doorway is about 9 dB quieter than Hall. Here all positions have about the same loudness.
-- When you change Position or Decay, the old echo fades out over 2 seconds.
+- When you change Position or Decay, the old echo fades out over 2 seconds. While you play, the next change waits
+  for this. In an export, every Position change is on time, and a moving Decay changes in steps of 0.2 seconds.
 
 ## Build
 
@@ -59,6 +60,7 @@ auval -v aufx Suda Sevs
 |---|---|
 | `resources/*.flac` | The sound of one click in the cave, 35 s, for each position. Made with `ir/render.mjs` and `ir/finish.mjs`. |
 | `src/Echo` | Loads the echo files and makes them shorter |
+| `src/Resample` | Converts the echo files to the sample rate of the song |
 | `src/TailConvolver` | Plays the late part of the echo with evenly spread work |
 | `src/CaveReverb` | Plays the echo and changes it without clicks |
 | `src/PluginProcessor`, `src/PluginEditor` | Controls, saved settings, window |

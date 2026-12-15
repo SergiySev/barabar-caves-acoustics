@@ -65,9 +65,13 @@ void SudamaCaveProcessor::prepareToPlay (double sampleRate, int maxBlock)
 
     dryGain.reset (sampleRate, 0.02);
     wetGain.reset (sampleRate, 0.02);
-    setGainTargets (false);
-    dryGain.setCurrentAndTargetValue (dryGain.getTargetValue());
-    wetGain.setCurrentAndTargetValue (wetGain.getTargetValue());
+    hasHeardSound = false;
+}
+
+void SudamaCaveProcessor::reset()
+{
+    cave.reset();
+    hasHeardSound = false;
 }
 
 void SudamaCaveProcessor::process (juce::AudioBuffer<float>& audio, bool bypassed)
@@ -80,6 +84,15 @@ void SudamaCaveProcessor::process (juce::AudioBuffer<float>& audio, bool bypasse
 
     sendRequest();
     setGainTargets (bypassed);
+
+    // Before the first sound there is nothing to smooth: start with the right mix
+    if (! hasHeardSound)
+    {
+        dryGain.setCurrentAndTargetValue (dryGain.getTargetValue());
+        wetGain.setCurrentAndTargetValue (wetGain.getTargetValue());
+        for (int c = 0; c < getTotalNumInputChannels(); ++c)
+            hasHeardSound = hasHeardSound || audio.getMagnitude (c, 0, audio.getNumSamples()) > 0.0f;
+    }
 
     for (int pos = 0; pos < audio.getNumSamples();)
     {
@@ -125,6 +138,7 @@ void SudamaCaveProcessor::setStateInformation (const void* data, int size)
 {
     if (auto xml = getXmlFromBinary (data, size); xml != nullptr && xml->hasTagName (params.state.getType()))
         params.replaceState (juce::ValueTree::fromXml (*xml));
+    sendRequest();                                // the echo gets ready before the song plays
 }
 
 juce::AudioProcessorEditor* SudamaCaveProcessor::createEditor()

@@ -13,7 +13,7 @@ public:
 
     void prepareToPlay (double sampleRate, int maxBlock) override;
     void releaseResources() override {}
-    void reset() override { cave.reset(); }
+    void reset() override;
     bool isBusesLayoutSupported (const BusesLayout&) const override;
     using AudioProcessor::processBlock;
     using AudioProcessor::processBlockBypassed;
@@ -46,5 +46,6 @@ private:
     std::atomic<float>& decay;
     std::atomic<float>& mix;
     juce::SmoothedValue<float> dryGain, wetGain;
+    bool hasHeardSound = false;                  // since prepareToPlay or reset
     juce::AudioBuffer<float> mono, wet;
 };

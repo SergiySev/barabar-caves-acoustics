@@ -83,6 +83,8 @@ input ─┬──────────────────────�
   reads files or allocates memory. The change must be smooth, without a click. Mix is smoothed over 20 ms.
   *Added after approval:* JUCE alone drops the old echo within 50 ms, which leaves a hole. So the old echo
   fades out over 2 s while the new one starts. During these 2 s the plugin uses about twice the CPU.
+  *Added after the review:* before the first sound, a new setting is used at once, without a fade. During export,
+  every Position change is on time, and a moving Decay makes at most 5 new echoes per second.
 - The plugin tells the music app that its tail is 35 s, so the end of a song is not cut off.
 
 **Known effect:** the echo files include the direct sound, about 10 ms late. Together with the dry track this
@@ -110,8 +112,9 @@ we can render the files again without it.
 1. **Same sound:** send one click through the plugin at 100% mix and 100% decay. The result must match the
    echo file (after the loudness scaling) with a difference below -60 dB.
 2. **Decay:** at 50%, the measured echo time of the low notes must be half, within 10%.
-3. **Safety:** change position and decay many times while sound plays. No clicks, no invalid numbers, no peaks
-   above the level before or after the change by more than 3 dB.
+3. **Safety:** change position and decay many times while sound plays. No clicks, no invalid numbers. A change is
+   at most 3 dB louder than the steady sound before it or a new note in the new setting. *(Changed after the review:
+   the first version compared only with the steady level. But every new note in the cave starts louder than that.)*
 4. **Different settings:** 44.1, 48 and 96 kHz, and block sizes from 32 to 2048 samples.
 5. **Speed:** less than 10% of one CPU core at 48 kHz with 128-sample blocks.
 6. **AU check:** Apple's `auval` tool must pass.

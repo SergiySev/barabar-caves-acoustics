@@ -138,6 +138,7 @@ struct ProcessorTests : juce::UnitTest
         }
 
         beginTest ("a saved song opens with the same echo");
+        for (bool prepareAgain : { true, false })
         {
             juce::MemoryBlock state;
             {
@@ -151,7 +152,8 @@ struct ProcessorTests : juce::UnitTest
             expectEquals (get (p, "position"), 2.0f);
             expectWithinAbsoluteError (get (p, "decay"), 0.4f, 1e-4f);
             expectWithinAbsoluteError (get (p, "mix"), 1.0f, 1e-4f);
-            start (p);
+            if (prepareAgain) start (p);
+            else juce::Thread::sleep (1000);  // nothing plays yet: the worker thread gets the echo ready
 
             auto echo = *loadEcho (echoFolder(), Position::doorway);
             shapeEcho (echo, 0.4);

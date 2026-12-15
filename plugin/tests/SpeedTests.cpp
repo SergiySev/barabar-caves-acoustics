@@ -37,6 +37,18 @@ struct SpeedTests : juce::UnitTest
         cave.request (Position::hall, 1.0f);
         cave.prepare (48000, block);
 
+        beginTest ("getting ready is fast at every sample rate");
+        for (double rate : { 44100.0, 48000.0, 96000.0 })
+        {
+            CaveReverb other (echoFolder());
+            other.request (Position::hall, 1.0f);
+            const auto start = juce::Time::getMillisecondCounterHiRes();
+            other.prepare (rate, block);
+            const auto ms = juce::Time::getMillisecondCounterHiRes() - start;
+            logMessage (juce::String (rate) + " Hz: " + juce::String (ms, 0) + " ms");
+            expectLessThan (ms, 200.0);
+        }
+
         beginTest ("60 s of noise, 48 kHz, 128 samples per block");
         std::vector<double> times;
         for (int b = 0; b < 60 * second; ++b)
