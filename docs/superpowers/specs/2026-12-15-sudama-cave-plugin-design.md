@@ -71,8 +71,9 @@ input ─┬──────────────────────�
 ```
 
 - The cave part gets a mono mix of the track, because the model has one sound source. The dry part stays stereo.
-- Echo: `juce::dsp::Convolution` with the non-uniform option, which is made for long files.
-  JUCE converts the files to the sample rate of the song.
+- Echo: `juce::dsp::Convolution` plays the first 8192 samples, and our own `TailConvolver` plays the rest.
+  *Changed while building:* JUCE alone does the work for a long echo in short bursts, which can cause dropouts.
+  It also makes high notes 3.6 dB too quiet (at 10 kHz) in 44.1 kHz songs, so we convert the sample rate ourselves.
 - **Loudness:** each echo file is scaled to the same total energy. In the real cave, Doorway is about 9 dB
   quieter than Hall. Here it is made equal, so Mix works the same in all positions.
 - **Decay:** the echo file is multiplied by a falling curve. For decay `p` and the echo time `T` of the low notes

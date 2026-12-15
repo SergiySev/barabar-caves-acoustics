@@ -25,8 +25,12 @@ enable_testing()
 juce_add_console_app (SudamaCaveTests PRODUCT_NAME "SudamaCaveTests")
 target_sources (SudamaCaveTests PRIVATE
     src/Echo.cpp
+    src/CaveReverb.cpp
+    src/TailConvolver.cpp
     tests/Main.cpp
-    tests/EchoTests.cpp)
+    tests/EchoTests.cpp
+    tests/CaveReverbTests.cpp
+    tests/SpeedTests.cpp)
 target_compile_definitions (SudamaCaveTests PRIVATE
     ECHO_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}/resources"
     JUCE_WEB_BROWSER=0
@@ -36,4 +40,6 @@ target_link_libraries (SudamaCaveTests PRIVATE
     juce::juce_dsp
     juce::juce_recommended_config_flags
     juce::juce_recommended_warning_flags)
-add_test (NAME unit COMMAND SudamaCaveTests)
+add_test (NAME unit COMMAND SudamaCaveTests unit)
+add_test (NAME speed COMMAND SudamaCaveTests speed)
+set_tests_properties (speed PROPERTIES RUN_SERIAL TRUE)
