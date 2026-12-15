@@ -1,0 +1,101 @@
+<!doctype html><meta charset="utf-8"><title>render</title>
+<script type="module">
+// Runs viewer/audio.js inside an OfflineAudioContext and posts the raw result to render.mjs.
+const FS = 48000, T_IMP = 1.5;              // the input starts at 1.5 s, when all smoothed values are settled
+const post = (p, b) => fetch(p, { method: 'POST', body: b });
+const log = (...a) => post('/log', a.join(' '));
+const V = '/viewer/data/';
+async function bin(name) {
+  const buf = await (await fetch(V + name)).arrayBuffer();
+  const u = new Uint8Array(buf);
+  if (u[0] !== 0x1f || u[1] !== 0x8b) return buf;
+  return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+}
+try {
+  const meta = await (await fetch(V + 'meta.json')).json();
+  const [nx, ny, nz] = meta.shape, nc = meta.ncell;
+  const mask = new Uint8Array(await bin(meta.cellmap_mask));
+  const cellmap = new Int32Array(nx * ny * nz);
+  let cid = 0;
+  for (let i = 0; i < cellmap.length; i++) cellmap[i] = (mask[i >> 3] >> (i & 7)) & 1 ? cid++ : -1;
+  if (cid !== nc) throw new Error(`cell count ${cid} != ${nc}`);
+  const psi = new Int8Array(meta.nmodes * nc);
+  for (const t of meta.psi_tiers) {
+    const raw = new Uint8Array(await bin(t.file));
+    if (raw.length < t.count * nc) throw new Error('short tier ' + t.file);
+    for (let m = 0; m < t.count; m++) {
+      let acc = 0;
+      for (let c = 0; c < nc; c++) { acc = (acc + raw[m * nc + c]) & 255; psi[(t.start + m) * nc + c] = acc > 127 ? acc - 256 : acc; }
+    }
+  }
+  const cellAt = (p) => {
+    const i = Math.floor((p.x - meta.lo[0]) / meta.h), j = Math.floor((p.y - meta.lo[1]) / meta.h), k = Math.floor((p.z - meta.lo[2]) / meta.h);
+    return i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz ? -1 : cellmap[(i * ny + j) * nz + k];
+  };
+  const occluded = (a, b) => {               // same test as checkLosOccluded in app.js
+    const d = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), n = Math.max(2, Math.ceil(d / (meta.h * 0.35)));
+    for (let s = 1; s < n; s++) { const t = s / n; if (cellAt({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t }) < 0) return true; }
+    return false;
+  };
+  // Hall center: middle of the air cells at ear height, without the entrance passage
+  const Y = 1.5, d = meta.dome, j = Math.floor((Y - meta.lo[1]) / meta.h);
+  let sx = 0, sz = 0, n = 0;
+  for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) {
+    const x = meta.lo[0] + (i + 0.5) * meta.h, z = meta.lo[2] + (k + 0.5) * meta.h;
+    if (cellmap[(i * ny + j) * nz + k] < 0 || z < -1.8 || x > d.cx - d.r - 0.1) continue;
+    sx += x; sz += z; n++;
+  }
+  const H = { x: sx / n, y: Y, z: sz / n }, D = { x: d.cx, y: Y, z: d.cz };
+  const off = (p, dx) => ({ x: p.x + dx, y: p.y, z: p.z });
+  const positions = [
+    ['1-both-in-hall', off(H, -1), off(H, 1)],
+    ['2-singer-hall-listener-round-room', H, D],
+    ['3-singer-round-room-listener-hall', D, H],
+    ['4-both-in-round-room', off(D, -1), off(D, 1)],
+  ];
+  await log('hall center', JSON.stringify(H), 'round room center', JSON.stringify(D));
+
+  const { createAudioEngine } = await import('/viewer/audio.js');
+  const dry = new Float32Array(await (await fetch('/dry.f32')).arrayBuffer());
+  const origConnect = AudioNode.prototype.connect;
+
+  async function render(src, lis, input, seconds) {
+    const total = Math.round((T_IMP + seconds) * FS);
+    const o = new OfflineAudioContext(2, total, FS);
+    window.AudioContext = function () { return o; };
+    let first = null;
+    const cg = o.createGain.bind(o);
+    o.createGain = () => { const g = cg(); if (!first) first = g; return g; };   // first gain = engine input
+    let tapped = 0;
+    AudioNode.prototype.connect = function (dst, ...r) {
+      if (dst === o.destination) return dst;                                     // skip master volume and limiter
+      if (dst instanceof ChannelSplitterNode) { tapped++; origConnect.call(this, o.destination); }
+      return origConnect.call(this, dst, ...r);
+    };
+    let err = '';
+    const eng = createAudioEngine({ onError: (_, m) => { if (m) err = m; } });
+    const los = occluded(src, lis);
+    const ok = await eng.ensureStarted({ meta, psi, cellmap, loadedModes: meta.nmodes, fmaxLoaded: meta.fmax, src, lis, temp: 21.5, losOccluded: los });
+    if (!ok || tapped !== 1) throw new Error('engine start failed: ' + err + ' taps ' + tapped);
+    AudioNode.prototype.connect = origConnect;
+    const b = o.createBuffer(1, input.length, FS); b.copyToChannel(input, 0);
+    const s = o.createBufferSource(); s.buffer = b; s.connect(first); s.start(T_IMP);
+    // pause once so the worklets have received all their messages
+    o.suspend(0.2).then(async () => { await new Promise((r) => setTimeout(r, 500)); o.resume(); });
+    const res = await o.startRendering();
+    const a = Math.round(T_IMP * FS), L = res.getChannelData(0).subarray(a), R = res.getChannelData(1).subarray(a);
+    const out = new Float32Array(L.length * 2);
+    for (let i = 0; i < L.length; i++) { out[2 * i] = L[i]; out[2 * i + 1] = R[i]; }
+    return { out, los };
+  }
+  for (const [name, s, l] of positions) {
+    if (cellAt(s) < 0 || cellAt(l) < 0) throw new Error('position in rock: ' + name);
+    const ir = await render(s, l, new Float32Array([1]), 60);
+    await post('/save/ir-' + name, ir.out);
+    const pv = await render(s, l, dry, dry.length / FS + 12);
+    await post('/save/preview-' + name, pv.out);
+    await log(name, 'doorway blocks direct sound:', ir.los);
+  }
+  await post('/done', 'ok');
+} catch (e) { await log('ERROR', e.stack || e); await post('/done', 'fail'); }
+</script>

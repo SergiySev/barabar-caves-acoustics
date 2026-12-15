@@ -11,3 +11,8 @@ __pycache__/
 *.npz
 .venv/
 venv/
+
+# plugin build and large echo files (made with ir/render.mjs and ir/finish.mjs)
+/plugin/build/
+/ir/*.wav
+/ir/*.m4a
