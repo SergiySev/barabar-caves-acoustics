@@ -30,7 +30,7 @@ static juce::AudioBuffer<float> resample (const juce::AudioBuffer<float>& in, do
     return out;
 }
 
-CaveReverb::Voice::Voice (Key k, const juce::AudioBuffer<float>& echo, const juce::dsp::ProcessSpec& spec,
+CaveReverb::Voice::Voice (Key k, const juce::AudioBuffer<float>& echo, const juce::dsp::ProcessSpec& format,
                           juce::dsp::ConvolutionMessageQueue& q)
     : key (k), start (q), tail (echo)
 {
@@ -38,11 +38,11 @@ CaveReverb::Voice::Voice (Key k, const juce::AudioBuffer<float>& echo, const juc
     for (int c = 0; c < 2; ++c)
         first.copyFrom (c, 0, echo, c, 0, first.getNumSamples());
 
-    start.loadImpulseResponse (std::move (first), spec.sampleRate,
+    start.loadImpulseResponse (std::move (first), format.sampleRate,
                                juce::dsp::Convolution::Stereo::yes,
                                juce::dsp::Convolution::Trim::no,
                                juce::dsp::Convolution::Normalise::no);
-    start.prepare (spec);                         // finishes the loading
+    start.prepare (format);                       // finishes the loading
 }
 
 CaveReverb::CaveReverb (const juce::File& echoFolder)

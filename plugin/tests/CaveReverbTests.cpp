@@ -99,7 +99,7 @@ struct CaveReverbTests : juce::UnitTest
                     const auto out = run (cave, in, block);
                     expect (allFinite (out));
                     const double level = rms (out.l, (size_t) (3 * rate), out.l.size());
-                    if (reference == 0) reference = level;
+                    if (reference <= 0) reference = level;
                     expectWithinAbsoluteError (20 * std::log10 (level / reference), 0.0, 0.5);
 
                     cave.process (in.data(), nullptr, nullptr, 0);
@@ -185,7 +185,7 @@ struct CaveReverbTests : juce::UnitTest
             const auto a = render (true), b = render (true), unchanged = render (false);
             expect (a.l == b.l && a.r == b.r);
             size_t first = 0;
-            while (first < a.l.size() && a.l[first] == unchanged.l[first]) ++first;
+            while (first < a.l.size() && juce::exactlyEqual (a.l[first], unchanged.l[first])) ++first;
             expectGreaterOrEqual ((int) first, 100 * 256);
             expectLessThan ((int) first, 101 * 256 + 1024);   // the sound needs about 10 ms to reach the listener
         }

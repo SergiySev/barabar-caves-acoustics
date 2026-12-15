@@ -20,26 +20,65 @@ FetchContent_Declare (JUCE
     GIT_TAG ae9ad0d7bc5f7a96d11c69b23c1560132aadb99a)
 FetchContent_MakeAvailable (JUCE)
 
+set (PLUGIN_SOURCES
+    src/CaveReverb.cpp
+    src/Echo.cpp
+    src/PluginProcessor.cpp
+    src/TailConvolver.cpp)
+set (JUCE_PARTS
+    juce::juce_audio_utils
+    juce::juce_dsp
+    juce::juce_recommended_config_flags
+    juce::juce_recommended_warning_flags)
+set (JUCE_OPTIONS
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+    JUCE_VST3_CAN_REPLACE_VST2=0)
+
+# ---------------------------------------------------------------- plugin
+juce_add_plugin (SudamaCave
+    PRODUCT_NAME "Sudama Cave"
+    COMPANY_NAME "SergiySev"
+    BUNDLE_ID com.sergiysev.sudamacave
+    PLUGIN_MANUFACTURER_CODE Sevs
+    PLUGIN_CODE Suda
+    FORMATS AU VST3 Standalone
+    VST3_CATEGORIES Fx Reverb
+    IS_SYNTH FALSE
+    NEEDS_MIDI_INPUT FALSE
+    NEEDS_MIDI_OUTPUT FALSE
+    MICROPHONE_PERMISSION_ENABLED TRUE
+    MICROPHONE_PERMISSION_TEXT "Sudama Cave plays your microphone in the cave."
+    COPY_PLUGIN_AFTER_BUILD TRUE)
+target_sources (SudamaCave PRIVATE ${PLUGIN_SOURCES})
+target_compile_definitions (SudamaCave PUBLIC ${JUCE_OPTIONS})
+target_link_libraries (SudamaCave PRIVATE ${JUCE_PARTS})
+
+# The echo files are separate files in each bundle, because they have their own licence.
+# PRE_LINK: they must be there before the bundle is signed.
+foreach (format AU VST3 Standalone)
+    set (target SudamaCave_${format})
+    add_custom_command (TARGET ${target} PRE_LINK
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${CMAKE_CURRENT_SOURCE_DIR}/resources" "$<TARGET_BUNDLE_CONTENT_DIR:${target}>/Resources"
+        VERBATIM)
+endforeach()
+
+# ---------------------------------------------------------------- tests
 enable_testing()
 
 juce_add_console_app (SudamaCaveTests PRODUCT_NAME "SudamaCaveTests")
 target_sources (SudamaCaveTests PRIVATE
-    src/Echo.cpp
-    src/CaveReverb.cpp
-    src/TailConvolver.cpp
+    ${PLUGIN_SOURCES}
     tests/Main.cpp
     tests/EchoTests.cpp
     tests/CaveReverbTests.cpp
+    tests/ProcessorTests.cpp
     tests/SpeedTests.cpp)
 target_compile_definitions (SudamaCaveTests PRIVATE
     ECHO_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}/resources"
-    JUCE_WEB_BROWSER=0
-    JUCE_USE_CURL=0)
-target_link_libraries (SudamaCaveTests PRIVATE
-    juce::juce_audio_formats
-    juce::juce_dsp
-    juce::juce_recommended_config_flags
-    juce::juce_recommended_warning_flags)
+    ${JUCE_OPTIONS})
+target_link_libraries (SudamaCaveTests PRIVATE ${JUCE_PARTS})
 add_test (NAME unit COMMAND SudamaCaveTests unit)
 add_test (NAME speed COMMAND SudamaCaveTests speed)
 set_tests_properties (speed PROPERTIES RUN_SERIAL TRUE)

@@ -1,4 +1,4 @@
-#include <juce_core/juce_core.h>
+#include <juce_gui_basics/juce_gui_basics.h>
 #include <iostream>
 
 // Runs all juce::UnitTest classes of one category ("unit" by default). Returns 1 if something failed.
@@ -9,6 +9,7 @@ struct ConsoleRunner : juce::UnitTestRunner
 
 int main (int argc, char** argv)
 {
+    juce::ScopedJuceInitialiser_GUI juceIsRunning;
     ConsoleRunner runner;
     runner.setAssertOnFailure (false);
     runner.runTestsInCategory (argc > 1 ? argv[1] : "unit");

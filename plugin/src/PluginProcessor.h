@@ -1,0 +1,50 @@
+#pragma once
+#include "CaveReverb.h"
+#include <juce_audio_utils/juce_audio_utils.h>
+
+// The plugin: controls, saved settings, and the mix of your sound and the cave
+class SudamaCaveProcessor : public juce::AudioProcessor
+{
+public:
+    explicit SudamaCaveProcessor (const juce::File& echoFolder = bundledEchoFolder());
+
+    juce::AudioProcessorValueTreeState params;   // "position", "decay", "mix"
+    juce::String problem() const;                // text for the user, empty when all is well
+
+    void prepareToPlay (double sampleRate, int maxBlock) override;
+    void releaseResources() override {}
+    void reset() override { cave.reset(); }
+    bool isBusesLayoutSupported (const BusesLayout&) const override;
+    using AudioProcessor::processBlock;
+    using AudioProcessor::processBlockBypassed;
+    void processBlock (juce::AudioBuffer<float>& audio, juce::MidiBuffer&) override { process (audio, false); }
+    void processBlockBypassed (juce::AudioBuffer<float>& audio, juce::MidiBuffer&) override { process (audio, true); }
+
+    juce::AudioProcessorEditor* createEditor() override;
+    bool hasEditor() const override { return true; }
+
+    void getStateInformation (juce::MemoryBlock&) override;
+    void setStateInformation (const void*, int) override;
+
+    const juce::String getName() const override { return "Sudama Cave"; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    double getTailLengthSeconds() const override { return 35.0; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+
+private:
+    void sendRequest();
+    void setGainTargets (bool bypassed);
+    void process (juce::AudioBuffer<float>&, bool bypassed);
+
+    CaveReverb cave;
+    std::atomic<float>& position;
+    std::atomic<float>& decay;
+    std::atomic<float>& mix;
+    juce::SmoothedValue<float> dryGain, wetGain;
+    juce::AudioBuffer<float> mono, wet;
+};
