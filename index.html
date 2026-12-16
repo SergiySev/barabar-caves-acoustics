@@ -35,7 +35,7 @@
   "mainEntityOfPage": "https://sergiysev.github.io/barabar-caves-acoustics/",
   "inLanguage": "en",
   "datePublished": "2026-12-14",
-  "dateModified": "2026-12-14",
+  "dateModified": "2026-12-16",
   "author": {
     "@type": "Person",
     "name": "SergiySev",
@@ -165,7 +165,7 @@
   .shot:hover img { border-color: #e8c268; }
   .shot-cap { display: block; margin-top: 10px; font-size: 14px; color: #9aa1ad; }
   .hero a:focus-visible, .btn:focus-visible { outline: 2px solid #e8c268; outline-offset: 3px; }
-  #short { scroll-margin-top: 16px; }
+  #short, #plugin { scroll-margin-top: 16px; }
   @media (max-width: 860px) {
     .hero-grid { grid-template-columns: 1fr; gap: 28px; padding: 18px 0 36px; }
   }
@@ -183,6 +183,7 @@
       <nav aria-label="Main">
         <a href="#short">Findings</a>
         <a href="./viewer/">3D sound model</a>
+        <a href="#plugin">Music plugin</a>
         <a href="https://github.com/SergiySev/barabar-caves-acoustics">Code</a>
       </nav>
     </div>
@@ -193,6 +194,7 @@
         <div class="cta">
           <a class="btn primary" href="./viewer/">Open the 3D sound model</a>
           <a class="btn" href="#short">Read the findings</a>
+          <a class="btn" href="#plugin">Get the music plugin</a>
         </div>
         <p class="hint">The model runs in your browser, with nothing to install. Use headphones: most of the sound is very low.</p>
       </div>
@@ -222,6 +224,28 @@ The calculations were made with the help of Claude, an AI model by Anthropic. No
   <li><b>Nothing here needs unknown technology.</b> A rough estimate for the cutting work is 30 stonecutters for 7 to 9 years.</li>
 </ul>
 </div>
+
+<section class="box" id="plugin">
+<h2 style="margin-top:2px;font-size:22px;padding-top:0">The cave as a music plugin (VST3 and AU)</h2>
+<p><b>Sudama Cave</b> is a free reverb effect for music software. Put it on a track, and the track sounds like it plays inside the cave.</p>
+<p><img src="./assets/plugin.png" width="960" height="792" loading="lazy" style="display:block;width:100%;max-width:480px;height:auto;border-radius:10px" alt="The window of the plugin: a preset menu, three positions in the cave, and six sliders: Decay, Tame, Pre-delay, Low cut, High cut and Mix."></p>
+<ul>
+  <li><b>Three positions:</b> in the hall, in the round room, or with the doorway between the singer and you.</li>
+  <li><b>Eight presets,</b> from a short echo for a clear voice to the full echo of the cave.</li>
+  <li><b>VST3</b> for Ableton Live, Cubase, Reaper and others. <b>AU</b> for GarageBand and Logic.</li>
+  <li><b>macOS 11 or newer,</b> on Apple Silicon and Intel.</li>
+</ul>
+<p><a class="btn primary" style="background:#e8c268;border-color:#e8c268;color:#1a1a1a" href="https://github.com/SergiySev/barabar-caves-acoustics/releases/latest">Download for macOS</a></p>
+<h3>How to install</h3>
+<ol style="padding-left:22px">
+  <li>Download the zip file and open it. Close your music app.</li>
+  <li>In Finder, choose <b>Go → Go to Folder</b> and open <code>~/Library/Audio/Plug-Ins</code>.</li>
+  <li>Copy <code>Sudama Cave.vst3</code> to the folder <code>VST3</code>. For GarageBand or Logic, copy <code>Sudama Cave.component</code> to the folder <code>Components</code>. If a folder is missing, create it.</li>
+  <li>Open your music app and add the effect <b>Sudama Cave</b> by <b>SergiySev</b> to a track.</li>
+  <li>The plugin has no paid Apple signature, so macOS may block it the first time. Then open <b>System Settings → Privacy &amp; Security</b>, find “Sudama Cave”, and click <b>Open Anyway</b> or <b>Allow Anyway</b>. Close the music app and open it again.</li>
+</ol>
+<p class="note">The VST3 has not been tested in a music app yet. If something does not work, please <a href="https://github.com/SergiySev/barabar-caves-acoustics/issues">open an issue</a>. The echo is not a recording: it comes from the sound model, which is exact only below 250 Hz. The echo files are for non-commercial use only (CC BY-NC-SA 4.0, 3D scan by Benjamin Biard). <a href="https://github.com/SergiySev/barabar-caves-acoustics/blob/main/plugin/README.md">All controls and the source code</a>.</p>
+</section>
 
 <nav>
 <b>Contents</b>
@@ -501,7 +525,7 @@ The calculations were made with the help of Claude, an AI model by Anthropic. No
 </ul>
 
 <footer>
-Text and figures: CC BY 4.0. Code: MIT. Cave scan data in <code>viewer/data</code>: CC BY-NC-SA 4.0 (Benjamin Biard).
+Text and figures: CC BY 4.0. Code: MIT. Cave scan data in <code>viewer/data</code> and the echo files of the plugin: CC BY-NC-SA 4.0 (Benjamin Biard).
 Source: <a href="https://github.com/SergiySev/barabar-caves-acoustics">github.com/SergiySev/barabar-caves-acoustics</a>.
 </footer>
 </main>
