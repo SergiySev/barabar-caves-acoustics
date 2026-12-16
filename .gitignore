@@ -16,3 +16,6 @@ venv/
 /plugin/build/
 /ir/*.wav
 /ir/*.m4a
+
+# recordings made by other people, only for comparison
+/examples/

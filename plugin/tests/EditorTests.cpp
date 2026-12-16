@@ -99,6 +99,41 @@ struct EditorTests : juce::UnitTest
             savePicture (*window, "window-round-room.png");
         }
 
+        beginTest ("preset menu");
+        {
+            SudamaCaveProcessor p (echoFolder());
+            std::unique_ptr<juce::AudioProcessorEditor> window (p.createEditor());
+            auto* menu = find<juce::ComboBox> (*window, "Preset");
+            auto* decay = find<juce::Slider> (*window, "Decay");
+            auto* round = find<juce::Button> (*window, "Round room");
+            expect (menu != nullptr && decay != nullptr && round != nullptr);
+            if (menu == nullptr || decay == nullptr || round == nullptr) return;
+            expectEquals (menu->getNumItems(), p.getNumPrograms());
+            expectEquals (menu->getText(), p.getProgramName (0));
+            expect (window->getLocalBounds().contains (menu->getBounds()) && menu->getWidth() > 150);
+            for (auto* child : window->getChildren())
+                expect (child == menu || ! child->isVisible() || ! child->getBounds().intersects (menu->getBounds()), child->getName());
+
+            menu->setSelectedItemIndex (2, juce::sendNotificationSync);       // what a click does
+            expectEquals (p.getCurrentProgram(), 2);
+            expectEquals (decay->getTextFromValue (decay->getValue()), juce::String ("100%"));
+            expect (round->getToggleState());
+            expectEquals (menu->getText(), p.getProgramName (2));
+            savePicture (*window, "window-preset.png");
+
+            decay->setValue (0.6, juce::sendNotificationSync);
+            expectEquals (menu->getText(), juce::String ("Custom"));
+            menu->setSelectedItemIndex (2, juce::sendNotificationSync);       // the same preset again
+            expectEquals (decay->getTextFromValue (decay->getValue()), juce::String ("100%"));
+            expectEquals (menu->getText(), p.getProgramName (2));
+
+            p.setCurrentProgram (4);                                          // chosen in the music app
+            expectEquals (menu->getText(), p.getProgramName (4));
+            auto* position = p.params.getParameter ("position");
+            position->setValueNotifyingHost (position->convertTo0to1 (2));
+            expectEquals (menu->getText(), juce::String ("Custom"));
+        }
+
         beginTest ("missing echo files are explained");
         {
             SudamaCaveProcessor p (juce::File ("/nonexistent"));

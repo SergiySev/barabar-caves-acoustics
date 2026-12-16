@@ -18,7 +18,11 @@ SudamaCaveEditor::Row::Row (SudamaCaveEditor& window, const char* id, const juce
 SudamaCaveEditor::SudamaCaveEditor (SudamaCaveProcessor& p)
     : AudioProcessorEditor (p), plugin (p),
       positionAttachment (*p.params.getParameter ("position"),
-                          [this] (float value) { positions[juce::jlimit (0, 2, juce::roundToInt (value))].setToggleState (true, juce::dontSendNotification); })
+                          [this] (float value)
+                          {
+                              positions[juce::jlimit (0, 2, juce::roundToInt (value))].setToggleState (true, juce::dontSendNotification);
+                              showPreset();
+                          })
 {
     look.setColour (juce::TextButton::buttonColourId, lightStone);
     look.setColour (juce::TextButton::buttonOnColourId, accent);
@@ -30,12 +34,26 @@ SudamaCaveEditor::SudamaCaveEditor (SudamaCaveProcessor& p)
     look.setColour (juce::Slider::thumbColourId, text);
     look.setColour (juce::Slider::textBoxTextColourId, text);
     look.setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
+    look.setColour (juce::ComboBox::backgroundColourId, lightStone);
+    look.setColour (juce::ComboBox::textColourId, text);
+    look.setColour (juce::ComboBox::arrowColourId, quietText);
+    look.setColour (juce::PopupMenu::backgroundColourId, lightStone);
+    look.setColour (juce::PopupMenu::textColourId, text);
+    look.setColour (juce::PopupMenu::highlightedBackgroundColourId, accent);
+    look.setColour (juce::PopupMenu::highlightedTextColourId, stone);
     setLookAndFeel (&look);
 
     addLabel (title, "Sudama Cave", 24.0f, text);
     addLabel (problem, p.problem(), 14.0f, accent);
     problem.setVisible (p.problem().isNotEmpty());
     addLabel (credit, "3D scan: Benjamin Biard, CC BY-NC-SA 4.0", 12.0f, quietText);
+
+    for (int i = 0; i < p.getNumPrograms(); ++i)
+        presetMenu.addItem (p.getProgramName (i), i + 1);
+    presetMenu.setTitle ("Preset");
+    presetMenu.setTooltip ("Ready settings. You can change them after that.");
+    presetMenu.onChange = [this] { if (presetMenu.getSelectedId() > 0) plugin.choosePreset (presetMenu.getSelectedId() - 1); };
+    addAndMakeVisible (presetMenu);
 
     const auto names = p.params.getParameter ("position")->getAllValueStrings();
     for (int i = 0; i < 3; ++i)
@@ -61,7 +79,11 @@ SudamaCaveEditor::SudamaCaveEditor (SudamaCaveProcessor& p)
                                  std::pair { "lowcut", "Removes deep notes from the cave sound." },
                                  std::pair { "highcut", "Removes high notes from the cave sound." },
                                  std::pair { "mix", "0% is only your sound, 100% is only the cave." } })
+    {
         rows.push_back (std::make_unique<Row> (*this, id, helpText));
+        rows.back()->slider.onValueChange = [this] { showPreset(); };
+    }
+    showPreset();
 
     setOpaque (true);
     setResizable (false, false);
@@ -69,6 +91,14 @@ SudamaCaveEditor::SudamaCaveEditor (SudamaCaveProcessor& p)
 }
 
 SudamaCaveEditor::~SudamaCaveEditor() { setLookAndFeel (nullptr); }
+
+void SudamaCaveEditor::showPreset()
+{
+    if (const int i = plugin.matchingPreset(); i >= 0)
+        presetMenu.setSelectedId (i + 1, juce::dontSendNotification);
+    else
+        presetMenu.setText ("Custom", juce::dontSendNotification);
+}
 
 void SudamaCaveEditor::addLabel (juce::Label& label, const juce::String& words, float height, juce::Colour colour)
 {
@@ -84,7 +114,9 @@ void SudamaCaveEditor::paint (juce::Graphics& g) { g.fillAll (stone); }
 void SudamaCaveEditor::resized()
 {
     auto area = getLocalBounds().reduced (24, 18);
-    title.setBounds (area.removeFromTop (30));
+    auto top = area.removeFromTop (30);
+    presetMenu.setBounds (top.removeFromRight (210));
+    title.setBounds (top);
     area.removeFromTop (12);
 
     auto buttons = area.removeFromTop (38);

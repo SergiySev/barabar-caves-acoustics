@@ -62,6 +62,21 @@ static juce::AudioProcessorValueTreeState::ParameterLayout makeParameters()
     };
 }
 
+// Songs save the number of the preset: add new ones only at the end.
+// The first one must be the start settings, because music apps show it for a new plugin.
+static constexpr const char* presetControls[] { "position", "decay", "tame", "predelay", "lowcut", "highcut", "mix" };
+static constexpr struct { const char* name; float values[std::size (presetControls)]; } presets[]
+{
+    { "Music (start settings)", { 0, 0.35f, 0.5f,  0, CutFilters::lowCutOff, CutFilters::highCutOff, 0.25f } },
+    { "Real cave: hall",        { 0, 1.0f,  0.0f,  0, CutFilters::lowCutOff, CutFilters::highCutOff, 0.45f } },
+    { "Real cave: round room",  { 1, 1.0f,  0.0f,  0, CutFilters::lowCutOff, CutFilters::highCutOff, 0.45f } },
+    { "Real cave: doorway",     { 2, 1.0f,  0.0f,  0, CutFilters::lowCutOff, CutFilters::highCutOff, 0.45f } },
+    { "Clear voice",            { 0, 0.2f,  0.8f, 40, 150.0f,                8000.0f,                0.2f } },
+    { "Slow chant",             { 0, 0.7f,  0.6f,  0, 80.0f,                 CutFilters::highCutOff, 0.4f } },
+    { "Distant singer",         { 2, 0.6f,  0.5f,  0, 100.0f,                6000.0f,                0.7f } },
+    { "Soft background",        { 1, 0.5f,  0.8f, 20, 200.0f,                5000.0f,                0.3f } }
+};
+
 SudamaCaveProcessor::SudamaCaveProcessor (const juce::File& echoFolder)
     : AudioProcessor (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo())
                                        .withOutput ("Output", juce::AudioChannelSet::stereo())),
@@ -199,10 +214,57 @@ void SudamaCaveProcessor::process (juce::AudioBuffer<float>& audio, bool bypasse
     }
 }
 
+int SudamaCaveProcessor::getNumPrograms() { return (int) std::size (presets); }
+
+const juce::String SudamaCaveProcessor::getProgramName (int i)
+{
+    return juce::isPositiveAndBelow (i, getNumPrograms()) ? presets[i].name : "";
+}
+
+void SudamaCaveProcessor::setCurrentProgram (int i)
+{
+    if (! juce::isPositiveAndBelow (i, getNumPrograms()))
+        return;
+    preset = i;
+    for (size_t k = 0; k < std::size (presetControls); ++k)
+    {
+        auto* control = params.getParameter (presetControls[k]);
+        control->setValueNotifyingHost (control->convertTo0to1 (presets[i].values[k]));
+    }
+}
+
+void SudamaCaveProcessor::choosePreset (int i)
+{
+    // The music app sees one change of each control, like a change by hand. So it can record and undo it.
+    for (auto* id : presetControls) params.getParameter (id)->beginChangeGesture();
+    setCurrentProgram (i);
+    for (auto* id : presetControls) params.getParameter (id)->endChangeGesture();
+    updateHostDisplay (ChangeDetails().withProgramChanged (true));
+}
+
+int SudamaCaveProcessor::matchingPreset() const
+{
+    for (int i = 0; i < (int) std::size (presets); ++i)
+    {
+        bool same = true;
+        for (size_t k = 0; k < std::size (presetControls); ++k)
+        {
+            const auto* control = params.getParameter (presetControls[k]);
+            same = same && std::abs (control->getValue() - control->convertTo0to1 (presets[i].values[k])) < 1e-3f;
+        }
+        if (same)
+            return i;
+    }
+    return -1;
+}
+
 void SudamaCaveProcessor::getStateInformation (juce::MemoryBlock& block)
 {
     if (auto xml = params.copyState().createXml())
+    {
+        xml->setAttribute ("preset", preset.load());
         copyXmlToBinary (*xml, block);
+    }
 }
 
 void SudamaCaveProcessor::setStateInformation (const void* data, int size)
@@ -213,6 +275,8 @@ void SudamaCaveProcessor::setStateInformation (const void* data, int size)
             if (! std::isfinite (control->getDoubleAttribute ("value")))
                 control->removeAttribute ("value");
         params.replaceState (juce::ValueTree::fromXml (*xml));
+        const int saved = xml->getIntAttribute ("preset");
+        preset = juce::isPositiveAndBelow (saved, getNumPrograms()) ? saved : 0;   // only the number: the controls stay as saved
     }
     sendRequest();                                // the echo gets ready before the song plays
 }

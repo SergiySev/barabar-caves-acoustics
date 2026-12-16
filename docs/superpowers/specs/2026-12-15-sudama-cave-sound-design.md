@@ -96,3 +96,10 @@ input ─┬──────────────────────�
 - `reset()` waits for the end of a running block.
 - **Not changed, on purpose:** the limiter has no look-ahead (that needs a delay, and the cave sound grows slowly:
   about 1% extra distortion). The cave keeps listening during bypass. Deep notes have less width than high notes, as in the cave.
+
+## Presets (version 2.1)
+
+- Eight fixed presets in the window, and as programs for the music app. Each one sets all seven controls.
+- A song saves the number of the last preset next to the control values. Opening a song never applies the preset again,
+  so changes by hand stay. New presets go to the end of the list, because the numbers are saved.
+- The first preset is the start settings: a music app shows it for a new plugin.

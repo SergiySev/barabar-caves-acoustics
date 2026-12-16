@@ -31,17 +31,22 @@ public:
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override { return 35.0 + PreDelay::maxMs / 1000.0; }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
+
+    // Presets. Music apps call them programs.
+    int getNumPrograms() override;
+    int getCurrentProgram() override { return preset; }          // the last chosen one, also after changes by hand
+    void setCurrentProgram (int) override;
+    const juce::String getProgramName (int) override;
     void changeProgramName (int, const juce::String&) override {}
+    void choosePreset (int);                     // from our window: also tells the music app
+    int matchingPreset() const;                  // the preset with exactly these settings, or -1
 
 private:
     void sendRequest();                          // from any thread
     void setGainTargets (bool bypassed);
     void process (juce::AudioBuffer<float>&, bool bypassed);
 
+    std::atomic<int> preset { 0 };
     CaveReverb cave;
     std::atomic<float>& position;
     std::atomic<float>& decay;

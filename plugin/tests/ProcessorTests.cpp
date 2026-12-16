@@ -349,6 +349,91 @@ struct ProcessorTests : juce::UnitTest
             expectEquals (get (p, "position"), 2.0f);
         }
 
+        beginTest ("presets");
+        {
+            SudamaCaveProcessor p (echoFolder());
+            auto all = [&]
+            {
+                juce::String text;
+                for (auto* id : { "position", "decay", "tame", "predelay", "lowcut", "highcut", "mix" })
+                    text << p.params.getParameter (id)->getCurrentValueAsText() << " | ";
+                return text;
+            };
+            expectEquals (p.getNumPrograms(), 8);
+            expectEquals (p.getCurrentProgram(), 0);
+            expectEquals (p.matchingPreset(), 0);                // the first preset is the start settings
+            const auto startSettings = all();
+
+            juce::StringArray names, settings;
+            for (int i = 0; i < p.getNumPrograms(); ++i)
+            {
+                p.setCurrentProgram (i);
+                expectEquals (p.getCurrentProgram(), i);
+                expectEquals (p.matchingPreset(), i);
+                expect (p.getProgramName (i).isNotEmpty());
+                names.addIfNotAlreadyThere (p.getProgramName (i));
+                settings.addIfNotAlreadyThere (all());
+            }
+            expectEquals (names.size(), p.getNumPrograms());     // no two presets are the same
+            expectEquals (settings.size(), p.getNumPrograms());
+            p.setCurrentProgram (0);
+            expectEquals (all(), startSettings);
+
+            p.setCurrentProgram (1);
+            expectEquals (p.getProgramName (1), juce::String ("Real cave: hall"));
+            expectEquals (all(), juce::String ("Hall | 100% | 0% | 0 ms | Off | Off | 45% | "));
+
+            for (int wrong : { -1, 8, 1000 })                    // a music app may ask for anything
+            {
+                p.setCurrentProgram (wrong);
+                expectEquals (p.getCurrentProgram(), 1);
+                expectEquals (p.getProgramName (wrong), juce::String());
+            }
+            expectEquals (p.matchingPreset(), 1);
+
+            set (p, "decay", 0.8f);
+            expectEquals (p.matchingPreset(), -1);               // changed by hand
+            expectEquals (p.getCurrentProgram(), 1);
+        }
+
+        beginTest ("a saved song keeps changes made after a preset");
+        {
+            juce::MemoryBlock state;
+            {
+                SudamaCaveProcessor p (echoFolder());
+                p.setCurrentProgram (3);
+                set (p, "decay", 0.77f);
+                p.getStateInformation (state);
+            }
+            SudamaCaveProcessor p (echoFolder());
+            p.setStateInformation (state.getData(), (int) state.getSize());
+            expectEquals (p.getCurrentProgram(), 3);             // so the music app does not choose the preset again
+            expectWithinAbsoluteError (get (p, "decay"), 0.77f, 1e-4f);
+            expectEquals (get (p, "position"), 2.0f);
+            for (auto* bad : { "-1", "8", "abc", "99999999999" })
+            {
+                auto xml = juce::AudioProcessor::getXmlFromBinary (state.getData(), (int) state.getSize());
+                xml->setAttribute ("preset", bad);
+                juce::MemoryBlock damaged;
+                juce::AudioProcessor::copyXmlToBinary (*xml, damaged);
+                p.setStateInformation (damaged.getData(), (int) damaged.getSize());
+                expect (juce::isPositiveAndBelow (p.getCurrentProgram(), p.getNumPrograms()), bad);
+                expectWithinAbsoluteError (get (p, "decay"), 0.77f, 1e-4f);
+            }
+        }
+
+        beginTest ("every preset sounds, and changing presets while playing makes no invalid numbers");
+        {
+            SudamaCaveProcessor p (echoFolder());
+            start (p);
+            for (int i = 0; i < p.getNumPrograms(); ++i)
+            {
+                p.setCurrentProgram (i);
+                auto out = play (p, noise (2, 24000));
+                expect (allFinite (out) && energy (out) > 1.0, p.getProgramName (i));
+            }
+        }
+
         beginTest ("a song from the first version opens");
         {
             juce::XmlElement old ("SudamaCave");

@@ -27,7 +27,55 @@ This project asks simple questions and answers them with numbers:
 | [`index.html`](index.html) | **The findings.** One page with text, tables and charts. Start here. |
 | [`viewer/`](viewer/) | An interactive 3D sound model of the Sudama cave. Move the sound source and the listener, sing, clap, or use your microphone. |
 | [`analysis/`](analysis/) | The Python scripts behind every number. |
-| [`plugin/`](plugin/) | A reverb plugin for music software (macOS, AU and VST3) with the echo of Sudama. |
+| [`plugin/`](plugin/) | A reverb plugin for music software (macOS, VST3 and AU) with the echo of Sudama. [How to install it](#vst3-and-au-plugin). |
+
+## VST3 and AU plugin
+
+**Sudama Cave** is a reverb effect for music software. Put it on a track, and the track sounds like it plays inside the cave.
+
+<img src="assets/plugin.png" alt="The window of the plugin: a preset menu, three positions in the cave and six sliders" width="480">
+
+- Three positions: in the hall, in the round room, or with the doorway between the singer and you.
+- Eight presets, from a short echo for a clear voice to the full echo of the cave.
+- Decay, Tame (makes the strongest deep notes quieter), Pre-delay, Low cut, High cut and Mix.
+- For macOS 11 or newer, on Apple Silicon and Intel.
+
+| Format | Music apps |
+|---|---|
+| VST3 | Ableton Live, Cubase, Reaper, Studio One, Bitwig and others |
+| AU | GarageBand, Logic |
+
+### Install
+
+1. Download **Sudama-Cave-2.1.0-macOS.zip** from the [Releases page](https://github.com/SergiySev/barabar-caves-acoustics/releases) and open it.
+2. Close your music app.
+3. In Finder, choose **Go → Go to Folder** and open `~/Library/Audio/Plug-Ins`. Copy the file for your music app.
+   If a folder is missing, create it.
+   - `Sudama Cave.vst3` to the folder `VST3`
+   - `Sudama Cave.component` (AU) to the folder `Components`
+4. Open your music app and add the plugin to a track.
+5. The plugin has no paid Apple signature, so macOS may block it the first time. Then open
+   **System Settings → Privacy & Security**, find "Sudama Cave", and click **Open Anyway** or **Allow Anyway**.
+   Close the music app and open it again.
+
+To remove the plugin, delete the files that you copied.
+
+The download also has `Sudama Cave.app`. It plays your microphone in the cave, without a music app. Use headphones.
+
+You can also [build the plugin yourself](plugin/README.md#build).
+
+### Use
+
+- **VST3 apps:** look for **Sudama Cave** by **SergiySev** in the list of effects. If it is not there, scan for new plugins
+  in the settings of the app, and check that the VST3 folder of your user is switched on.
+- **GarageBand:** select a track, press **B**, click the **i** button, open **Plug-ins**, click an empty place in the list,
+  and choose **Audio Units → SergiySev → Sudama Cave**.
+- For live singing, use headphones with a cable. Bluetooth headphones add a delay.
+
+The AU passes Apple's `auval` check and runs in GarageBand. The VST3 has not been tested in a music app yet:
+if something does not work, please open an issue.
+
+All controls, presets and technical notes are in [plugin/README.md](plugin/README.md).
 
 ## Main results
 
@@ -111,8 +159,9 @@ in `viewer/data/`, and the echo files computed from these, in `plugin/resources/
 
 ## Licences
 
-- Code: MIT, see [LICENSE](LICENSE).
+- Code: MIT, see [LICENSE](LICENSE). The built plugin also contains JUCE under AGPLv3.
 - Text and figures: CC BY 4.0.
-- Cave data in `viewer/data/`: CC BY-NC-SA 4.0, scan by Benjamin Biard. See [viewer/data/LICENSE.md](viewer/data/LICENSE.md).
+- Cave data in `viewer/data/` and echo files in `plugin/resources/`: CC BY-NC-SA 4.0 (not for commercial use), scan by Benjamin Biard.
+  See [viewer/data/LICENSE.md](viewer/data/LICENSE.md) and [plugin/resources/LICENSE.md](plugin/resources/LICENSE.md).
 
 Details are in [LICENSES.md](LICENSES.md).

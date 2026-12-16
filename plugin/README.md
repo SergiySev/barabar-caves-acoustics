@@ -19,9 +19,23 @@ Above that it is a statistical estimate.
 | **Low cut**, **High cut** | Remove deep or high notes from the cave sound. Your own sound does not change. |
 | **Mix** | How much cave you hear. 0% is only your sound, 100% is only the cave. |
 
-Tips:
+## Presets
 
-- The plugin starts with settings for music. For the real cave, set Decay to 100% and Tame to 0%.
+Choose one in the menu at the top of the window. Many music apps also show them in their own preset menu.
+After a change by hand, the menu shows "Custom". A preset sets all controls, also Mix.
+
+| Preset | For |
+|---|---|
+| **Music (start settings)** | A shorter echo that fits most songs |
+| **Real cave: hall**, **round room**, **doorway** | The full echo of the cave: Decay 100%, Tame 0%. Be careful with loud deep notes. |
+| **Clear voice** | Speech and songs with many words: a short echo after a small gap |
+| **Slow chant** | Long notes and slow singing |
+| **Distant singer** | The singer is far away, behind the doorway |
+| **Soft background** | A soft, dark echo behind an instrument |
+
+## Tips
+
+- The plugin starts with settings for music. For the real cave, choose one of the "Real cave" presets.
 - The cave has strong resonances. Without Tame, a long deep note can get up to 36 dB louder (34.5 Hz in the Hall).
   A limiter keeps the cave sound at or below 0 dB. It works only on sound above -3 dB.
 - A stereo track stays wide: left and right get different echoes. But the echo comes from all around, so it does not
@@ -30,6 +44,11 @@ Tips:
 - In the real cave, Doorway is about 9 dB quieter than Hall. Here all positions have about the same loudness.
 - When you change Position, Decay or Tame, the old echo fades out over 2 seconds. While you play, the next change waits
   for this. In an export, every Position change is on time, and a moving Decay or Tame changes in steps of 0.2 seconds.
+
+## Install
+
+A ready build is on the [Releases page](https://github.com/SergiySev/barabar-caves-acoustics/releases).
+The steps are in the [main README](../README.md#install).
 
 ## Build
 
@@ -90,5 +109,5 @@ node ir/finish-plugin.mjs <work>
 - The built plugin contains [JUCE](https://juce.com) under AGPLv3. If you share the built plugin, share its source code too.
 - The echo files in `resources/`: CC BY-NC-SA 4.0, 3D scan by Benjamin Biard. See [resources/LICENSE.md](resources/LICENSE.md).
 
-**Before you share the built plugin:** AGPLv3 allows commercial use, the echo files do not. They are separate files
-with their own licence, but please check this question first.
+**If you share the built plugin:** AGPLv3 allows commercial use, the echo files do not. They are separate files
+with their own licence. Keep all licence texts with the plugin.
