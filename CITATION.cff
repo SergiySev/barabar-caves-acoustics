@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it like this."
+title: "Barabar caves acoustics: sound model, Sudama Cave plugin and impulse responses"
+type: software
+authors:
+  - alias: SergiySev
+repository-code: "https://github.com/SergiySev/barabar-caves-acoustics"
+url: "https://sergiysev.github.io/barabar-caves-acoustics/"
+license: MIT
+keywords:
+  - archaeoacoustics
+  - Barabar caves
+  - Sudama cave
+  - impulse response
+  - room acoustics
+  - reverb plugin

@@ -1,0 +1,65 @@
+name: The plugin does not work
+description: The plugin does not load, crashes, sounds wrong, or does not show up in your music app.
+title: "[Plugin] "
+labels: ["plugin"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for the report. These details help to find the problem fast.
+  - type: input
+    id: plugin-version
+    attributes:
+      label: Plugin version
+      description: In the window of the plugin, or in the name of the zip file.
+      placeholder: "2.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: format
+    attributes:
+      label: Format
+      options:
+        - VST3
+        - AU (GarageBand, Logic)
+        - Standalone app
+        - Echo files (WAV) in another reverb
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: Music app and its version
+      placeholder: "Reaper 7.2, Ableton Live 12.1, Logic Pro 11 ..."
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Computer and system
+      description: In the Apple menu, choose "About This Mac".
+      placeholder: "macOS 15.2, Apple M2"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: What did you expect, and what happened instead? Error messages and screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to see the problem
+      placeholder: |
+        1. Open a new project
+        2. Add Sudama Cave to an audio track
+        3. Choose the preset "Real cave: hall"
+        4. ...
+  - type: textarea
+    id: settings
+    attributes:
+      label: Sample rate and buffer size
+      description: Optional. In the audio settings of your music app.
+      placeholder: "48 kHz, 256 samples"

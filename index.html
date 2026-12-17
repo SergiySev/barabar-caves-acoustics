@@ -153,12 +153,27 @@
   .hero h1 { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; font-weight: 600;
              font-size: clamp(31px, 4.3vw, 46px); line-height: 1.08; letter-spacing: -0.01em; margin: 0 0 16px; }
   .hero .lead { color: #c3c8d1; font-size: 18px; line-height: 1.55; margin: 0 0 24px; max-width: 34em; }
-  .cta { display: flex; gap: 12px; flex-wrap: wrap; }
+  .cta { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 460px; }
+  .cta .btn { text-align: center; padding-left: 12px; padding-right: 12px; }
+  .cta .btn.primary { grid-column: 1 / -1; font-size: 17px; }
+  @media (max-width: 400px) { .cta { grid-template-columns: 1fr; } }
   .btn { display: inline-block; padding: 12px 18px; border-radius: 9px; font-weight: 650; font-size: 16px; text-decoration: none;
          border: 1px solid #4a505c; color: #e6e8ec; }
   .btn:hover { border-color: #8a919e; }
   .btn.primary { background: #e8c268; border-color: #e8c268; color: #1a1a1a; }
   .btn.primary:hover { background: #f2d184; border-color: #f2d184; }
+  /* dry/wet player */
+  .listen { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0 6px; }
+  .listen button { font: inherit; font-size: 15px; cursor: pointer; border-radius: 8px; padding: 7px 13px;
+                   border: 1px solid var(--border); background: var(--page); color: var(--text-primary); }
+  .listen button:hover { border-color: #8a919e; }
+  .listen button:focus-visible { outline: 2px solid #e8c268; outline-offset: 2px; }
+  .listen .play { font-weight: 650; min-width: 92px; }
+  .listen .which { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+  .listen .which button[aria-pressed="true"] { background: #e8c268; border-color: #e8c268; color: #1a1a1a; font-weight: 650; }
+  .listen-bar { position: relative; height: 6px; border-radius: 3px; background: var(--grid); cursor: pointer; margin: 8px 0 4px; }
+  .listen-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 3px; background: #e8c268; }
+  .listen-time { font-size: 13px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
   .hero .hint { color: #9aa1ad; font-size: 14px; margin: 14px 0 0; max-width: 34em; }
   .shot { display: block; text-decoration: none; }
   .shot img { display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid #3a404b; }
@@ -235,7 +250,23 @@ The calculations were made with the help of Claude, an AI model by Anthropic. No
   <li><b>VST3</b> for Ableton Live, Cubase, Reaper and others. <b>AU</b> for GarageBand and Logic.</li>
   <li><b>macOS 11 or newer,</b> on Apple Silicon and Intel.</li>
 </ul>
+<h3>Listen</h3>
+<div id="listen">
+  <div class="listen">
+    <button type="button" class="play" aria-label="Play">▶ Play</button>
+    <span class="which" role="group" aria-label="What you hear">
+      <button type="button" data-k="dry" aria-pressed="false">Dry voice</button>
+      <button type="button" data-k="hall" aria-pressed="true">Hall</button>
+      <button type="button" data-k="round-room" aria-pressed="false">Round room</button>
+      <button type="button" data-k="doorway" aria-pressed="false">Doorway</button>
+    </span>
+  </div>
+  <div class="listen-bar" role="slider" tabindex="0" aria-label="Position in the recording" aria-valuemin="0" aria-valuemax="40" aria-valuenow="0"><i></i></div>
+  <div class="listen-time">0:00</div>
+</div>
+<p class="note">Switch while it plays: all four versions run at the same time, so you hear the same word. The cave versions use the “Real cave” presets of the plugin (Mix 45%). All four have the same loudness. Use headphones: the echo is in stereo, and the deep notes are lost on phone speakers. The voice was made with ElevenLabs.</p>
 <p><a class="btn primary" style="background:#e8c268;border-color:#e8c268;color:#1a1a1a" href="https://github.com/SergiySev/barabar-caves-acoustics/releases/latest">Download for macOS</a></p>
+<p>No Mac, or you have your own reverb? <a href="https://github.com/SergiySev/barabar-caves-acoustics/releases/download/ir-v1.0/Sudama-Cave-IR-1.0.zip">Download the echo files</a> (WAV, 26 MB) and load them into any convolution reverb, on any system: Space Designer, Hybrid Reverb, ReaVerb, REVerence and others.</p>
 <h3>How to install</h3>
 <ol style="padding-left:22px">
   <li>Download the zip file and open it. Close your music app.</li>
@@ -701,6 +732,81 @@ Source: <a href="https://github.com/SergiySev/barabar-caves-acoustics">github.co
     });
     table(root, ['Door', 'Faces (°)', 'Days with sun', 'Season', 'Most hours per day'], D.sun.map((d) => [d.name, d.az + ' ± ' + d.err, d.days, d._span, d.max_hours]));
   })();
+})();
+</script>
+<script>
+// Dry/wet player: all versions play together, and a switch only moves the volume. So you compare the same moment.
+(() => {
+  const root = document.getElementById('listen');
+  if (!root || !(window.AudioContext || window.webkitAudioContext)) { if (root) root.hidden = true; return; }
+  const keys = ['dry', 'hall', 'round-room', 'doorway'];
+  const playBtn = root.querySelector('.play'), bar = root.querySelector('.listen-bar'), fill = bar.querySelector('i');
+  const time = root.querySelector('.listen-time'), choice = [...root.querySelectorAll('.which button')];
+  let ctx, buffers, gains, sources = [], startedAt = 0, offset = 0, playing = false, loading = null, chosen = 'hall', timer = 0;
+  const fmt = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  const length = () => Math.max(...keys.map((k) => buffers[k].duration));
+  const now = () => Math.max(0, Math.min(playing ? offset + ctx.currentTime - startedAt : offset, buffers ? length() : 0));
+
+  function load() {
+    loading ||= (async () => {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const list = await Promise.all(keys.map(async (k) => {
+        const r = await fetch(`./assets/demo/voice-${k}.m4a`);
+        if (!r.ok) throw new Error(k + ': ' + r.status);
+        return ctx.decodeAudioData(await r.arrayBuffer());
+      }));
+      buffers = Object.fromEntries(keys.map((k, i) => [k, list[i]]));
+      gains = Object.fromEntries(keys.map((k) => { const g = ctx.createGain(); g.gain.value = k === chosen ? 1 : 0; g.connect(ctx.destination); return [k, g]; }));
+      bar.setAttribute('aria-valuemax', Math.round(length()));
+    })();
+    return loading;
+  }
+  function stopSources() { sources.forEach((s) => { s.onended = null; try { s.stop(); } catch (e) {} }); sources = []; }
+  function start(at) {
+    stopSources();
+    offset = at; startedAt = ctx.currentTime + 0.05;
+    sources = keys.map((k) => { const s = ctx.createBufferSource(); s.buffer = buffers[k]; s.connect(gains[k]); s.start(startedAt, at); return s; });
+    sources[0].onended = () => { if (playing && now() >= length() - 0.1) { pause(); offset = 0; draw(); } };
+    playing = true; playBtn.textContent = '❚❚ Pause'; playBtn.setAttribute('aria-label', 'Pause');
+    cancelAnimationFrame(timer); const tick = () => { draw(); if (playing) timer = requestAnimationFrame(tick); }; tick();
+  }
+  function pause() {
+    offset = now(); playing = false; stopSources();
+    playBtn.textContent = '▶ Play'; playBtn.setAttribute('aria-label', 'Play');
+  }
+  function draw() {
+    const t = buffers ? now() : 0, total = buffers ? length() : 40;
+    fill.style.width = (100 * t / total) + '%';
+    time.textContent = fmt(t) + ' / ' + fmt(total);
+    bar.setAttribute('aria-valuenow', Math.round(t));
+  }
+  async function play(at) {
+    playBtn.disabled = true; time.textContent = 'Loading…';
+    try { await load(); await ctx.resume(); start(at ?? (offset >= length() - 0.1 ? 0 : offset)); }
+    catch (e) { time.textContent = 'The sound could not load. Please reload the page.'; loading = null; }
+    finally { playBtn.disabled = false; }
+  }
+  playBtn.addEventListener('click', () => (playing ? pause() : play()));
+  choice.forEach((b) => b.addEventListener('click', () => {
+    chosen = b.dataset.k;
+    choice.forEach((c) => c.setAttribute('aria-pressed', String(c === b)));
+    if (gains) keys.forEach((k) => {
+      const g = gains[k].gain; g.cancelScheduledValues(ctx.currentTime);
+      g.setValueAtTime(g.value, ctx.currentTime); g.linearRampToValueAtTime(k === chosen ? 1 : 0, ctx.currentTime + 0.04);
+    });
+    if (!playing) play();
+  }));
+  function seek(at) { at = Math.max(0, Math.min(at, length() - 0.1)); if (playing) start(at); else { offset = at; draw(); } }
+  bar.addEventListener('click', async (e) => {
+    const f = (e.clientX - bar.getBoundingClientRect().left) / bar.clientWidth;
+    await load(); seek(f * length());
+  });
+  bar.addEventListener('keydown', async (e) => {
+    const step = { ArrowRight: 5, ArrowLeft: -5, ArrowUp: 5, ArrowDown: -5 }[e.key];
+    if (step === undefined && e.key !== 'Home') return;
+    e.preventDefault(); await load(); seek(e.key === 'Home' ? 0 : now() + step);
+  });
+  draw();
 })();
 </script>
 </body>

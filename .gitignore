@@ -19,3 +19,6 @@ venv/
 
 # recordings made by other people, only for comparison
 /examples/
+
+# shared echo files made with ir/share.py
+/ir/dist/
