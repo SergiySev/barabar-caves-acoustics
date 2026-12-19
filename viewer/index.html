@@ -341,10 +341,11 @@
     border: none;
     background: transparent;
     color: var(--dim);
-    padding: 6px 8px;
+    padding: 6px 4px;
     font-size: 12.5px;
     font-weight: 600;
     border-radius: 6px;
+    white-space: nowrap;
   }
   .tabs button[aria-selected="true"] {
     background: var(--surface-hi);
@@ -422,6 +423,47 @@
   #modes tbody tr:hover td, #modes tbody tr:focus-visible td { background: var(--surface-hi); }
   #modes tbody tr.near td { color: var(--accent); font-weight: 600; }
   #modes tbody tr.sel td:first-child::after { content: "▸"; margin-left: 2px; color: var(--accent); }
+
+  /* Echo & numbers */
+  #echoPlot {
+    width: 100%;
+    height: 170px;
+    background: #121419;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    display: block;
+  }
+  #echoTable {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    margin-top: 4px;
+  }
+  #echoTable th {
+    text-align: right;
+    font-size: 10.5px;
+    color: var(--dim);
+    padding: 4px 3px;
+    border-bottom: 1px solid var(--line);
+    font-weight: 600;
+  }
+  #echoTable td {
+    text-align: right;
+    padding: 4px 3px;
+    border-bottom: 1px solid rgba(48, 54, 66, .7);
+    white-space: nowrap;
+  }
+  #echoTable th:first-child, #echoTable td:first-child { text-align: left; }
+  #echoTable td.meas { color: var(--dim); }
+  #echoTable tbody tr { cursor: pointer; }
+  #echoTable tbody tr:hover td, #echoTable tbody tr:focus-visible td { background: var(--surface-hi); }
+  #echoTable tbody tr.sel td { color: var(--accent); font-weight: 600; }
+  details.gloss { margin-top: 4px; }
+  details.gloss summary { cursor: pointer; font-size: 12px; color: var(--accent); }
+  details.gloss dl { margin: 6px 0 0; font-size: 12px; line-height: 1.4; }
+  details.gloss dt { font-weight: 650; margin-top: 6px; }
+  details.gloss dd { margin: 1px 0 0; color: var(--dim); }
 
   /* 3D viewport overlays */
   #statusBox {
@@ -605,6 +647,7 @@
     <div class="tabs" role="tablist" aria-label="Control sections">
       <button id="tabBtnPlay" type="button" role="tab" aria-selected="true" aria-controls="tabPlay">Play &amp; Presets</button>
       <button id="tabBtnMap" type="button" role="tab" aria-selected="false" aria-controls="tabMap">Map &amp; Modes</button>
+      <button id="tabBtnEcho" type="button" role="tab" aria-selected="false" aria-controls="tabEcho">Echo &amp; Numbers</button>
     </div>
 
     <div id="tabPlay" class="tab-pane" role="tabpanel" aria-labelledby="tabBtnPlay">
@@ -665,6 +708,22 @@
 
       <div id="ui-drum" class="hide">
         <div class="row"><button id="drum" type="button">Hit drum</button></div>
+      </div>
+
+      <div id="ui-repeat" class="hide">
+        <div class="row">
+          <label for="repeat" style="flex:none;align-self:center;font-size:12px">Repeat every</label>
+          <select id="repeat" style="flex:1">
+            <option value="0">Off (one hit)</option>
+            <option value="1">1 s</option>
+            <option value="2">2 s</option>
+            <option value="4">4 s</option>
+            <option value="8">8 s</option>
+            <option value="15">15 s</option>
+            <option value="30">30 s</option>
+          </select>
+        </div>
+        <p class="note">Repeat, then move the listener: you hear how the echo changes. Press the button again or Esc to stop.</p>
       </div>
 
       <div id="ui-sweep" class="hide">
@@ -756,6 +815,53 @@
         <tbody id="modesBody"></tbody>
       </table>
       <p class="note">★ = measured by M. Chevalier. Click or press Enter on any row to inspect &amp; hear that resonance.</p>
+    </div>
+
+    <div id="tabEcho" class="tab-pane hide" role="tabpanel" aria-labelledby="tabBtnEcho">
+      <h2>Echo at the listener</h2>
+      <p class="note">The model sends one short click from the source and records the echo at the listener. It does not play it. The numbers below come from this echo.</p>
+      <div class="row">
+        <button id="echoMeasure" type="button">Measure at these positions</button>
+      </div>
+      <p class="note" id="echoStatus" role="status" aria-live="polite">Not measured yet.</p>
+
+      <div class="seg" role="group" aria-label="Time range of the echo plot">
+        <button id="echoEarly" class="on" type="button" aria-pressed="true">First 0.25 s</button>
+        <button id="echoFull" type="button" aria-pressed="false">Full echo</button>
+      </div>
+      <canvas id="echoPlot" aria-label="Echo at the listener: level in decibels over time"></canvas>
+      <p class="note" id="echoPlotNote">Solid: the level of the echo. Dashed: the energy that is still left (decay curve). Band: <b id="echoBandName">1 kHz</b>. Click a row of the table to choose a band.</p>
+
+      <table id="echoTable">
+        <thead>
+          <tr>
+            <th scope="col">Band</th>
+            <th scope="col" title="Decay time T30, from this model">T30</th>
+            <th scope="col" title="Decay time measured by M. Chevalier in the room of the listener">Meas.</th>
+            <th scope="col" title="Early decay time">EDT</th>
+            <th scope="col" title="Clarity for music">C80</th>
+            <th scope="col" title="Clarity for speech">C50</th>
+          </tr>
+        </thead>
+        <tbody id="echoBody"></tbody>
+      </table>
+      <p class="note" id="echoSingle"></p>
+      <p class="note">* = the rendered 30 s of echo were not enough, so the value uses the fitted decay after 30 s. Above 250 Hz the model takes the measured decay times as input, so a match there is not an independent test. The two rooms also feed sound into each other, which makes the model a little longer. Below 250 Hz the resonances of the 3D scan set the decay.</p>
+
+      <details class="gloss">
+        <summary>What these numbers mean</summary>
+        <dl>
+          <dt>T30</dt><dd>Decay time: how many seconds the sound needs to fall by 60 dB, to about one thousandth of its pressure. Fitted between −5 and −35 dB of the decay curve. A concert hall has about 2 s.</dd>
+          <dt>Meas.</dt><dd>The decay time that M. Chevalier measured with balloon bursts in the hall or in the round room, the room of the listener. Mean of three third-octave values. Below 250 Hz a few single resonances rule each band, so the decay changes a lot with the place of the source and the listener. In the round room at 63 Hz the report gives about 60 s, but its own single resonances there decay in 20 to 46 s. The model follows the single resonances.</dd>
+          <dt>EDT</dt><dd>Early decay time: the same, but from the first 10 dB only. It follows what the ear hears first.</dd>
+          <dt>C80</dt><dd>Clarity for music: early sound (first 80 ms) against late sound, in dB. Above 0 dB is clear. Below −5 dB, notes blur into each other.</dd>
+          <dt>C50</dt><dd>Clarity for speech: the same with 50 ms. Below −5 dB, speech is hard to follow.</dd>
+          <dt>Centre time</dt><dd>The "centre of gravity" of the echo in time. Longer means a more distant, washed sound.</dd>
+          <dt>Schroeder frequency</dt><dd>Below it, single resonances rule the sound, and the room has clear "notes". Above it, so many resonances overlap that the echo is smooth.</dd>
+          <dt>Critical distance</dt><dd>At this distance from the source, the direct sound and the echo are equally loud. Farther away, you hear mostly the echo.</dd>
+          <dt>Which band?</dt><dd>Each band is one octave. 31.5 Hz holds the shared 34.4 Hz resonance. 63 Hz holds the long ring of the round room. 500 to 1000 Hz is the middle of speech.</dd>
+        </dl>
+      </details>
     </div>
 
     <details class="credits">

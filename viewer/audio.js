@@ -147,6 +147,20 @@ function trilinearShapes(model, pos, count, out) {
   return true;
 }
 
+const MODAL_URL = new URL('./modal-worklet.js', import.meta.url).href;
+const FDN_URL = new URL('./fdn-worklet.js', import.meta.url).href;
+
+// Resolves when the worklet has applied every message sent before (ports keep the order)
+function workletSettled(node, timeoutMs = 4000) {
+  return new Promise((resolve) => {
+    const prev = node.port.onmessage;
+    const done = () => { clearTimeout(timer); node.port.onmessage = prev; resolve(); };
+    const timer = setTimeout(done, timeoutMs);
+    node.port.onmessage = (e) => { if (e.data && e.data.type === 'pong') done(); };
+    node.port.postMessage({ type: 'ping' });
+  });
+}
+
 export function createAudioEngine(callbacks = {}) {
   const onStatus = typeof callbacks.onStatus === 'function' ? callbacks.onStatus : () => {};
   const onError = typeof callbacks.onError === 'function' ? callbacks.onError : () => {};
@@ -364,7 +378,7 @@ export function createAudioEngine(callbacks = {}) {
   }
 
   function applyDryWet() {
-    if (!A || !ctx) return;
+    if (!A || !ctx || !A.wetGain) return; // the offline echo graph has no dry path
     const t = ctx.currentTime;
     const dist = Math.max(0.35, model.directDist || dist3(model.src, model.lis));
     smoothParam(A.wetGain.gain, state.dry ? 0 : 1, t, 0.025);
@@ -467,6 +481,7 @@ export function createAudioEngine(callbacks = {}) {
     const diffDist = dist3(src, ap) + dist3(ap, lis);
     const effDist = dist * (1 - occ) + Math.max(dist, diffDist) * occ;
     const directDelaySec = clamp(effDist / c, 0, 0.24);
+    model.directDelaySec = directDelaySec; // renderImpulseResponse uses it as time zero
     const directGainVal = (1 / (4 * Math.PI * dist)) * (1 - 0.78 * occ);
     // Smooth diffraction low-pass: transparent 18 kHz on clear LOS, ~550 Hz when occluded
     const diffFreq = Math.min(ctx.sampleRate * 0.44, 18000 * Math.pow(550 / 18000, occ));
@@ -696,6 +711,178 @@ export function createAudioEngine(callbacks = {}) {
     }
   }
 
+  // The cave itself: modal bank (low notes), crossover, FDN (high notes), direct sound and
+  // early reflections, summed in caveSum. Used by the live graph and by renderImpulseResponse.
+  function buildCaveCore(c) {
+    const fs = c.sampleRate;
+    const nodes = {};
+
+    nodes.input = c.createGain();
+    nodes.input.gain.value = 1.0;
+
+    // LF Modal worklet (mono)
+    nodes.bank = new AudioWorkletNode(c, 'modal-bank', {
+      numberOfInputs: 1,
+      numberOfOutputs: 1,
+      outputChannelCount: [1],
+      channelCount: 1,
+      channelCountMode: 'explicit',
+    });
+
+    // Time alignment delay for HF + Direct + Early Reflections matching Lowpass6 + ZOH (~4.72 ms)
+    nodes.alignDelay = c.createDelay(0.05);
+    nodes.alignDelay.delayTime.value = computeModalGroupDelay(fs);
+
+    // 4th-order Butterworth high-pass crossover (Q strictly in dB per W3C Web Audio spec!)
+    const fcInit = currentCrossoverHz();
+    nodes.hp1 = c.createBiquadFilter();
+    nodes.hp1.type = 'highpass';
+    nodes.hp1.frequency.value = fcInit;
+    nodes.hp1.Q.value = HP1_Q_DB;
+
+    nodes.hp2 = c.createBiquadFilter();
+    nodes.hp2.type = 'highpass';
+    nodes.hp2.frequency.value = fcInit;
+    nodes.hp2.Q.value = HP2_Q_DB;
+
+    // Coupled-room stereo HF FDN worklet
+    nodes.fdn = new AudioWorkletNode(c, 'coupled-fdn', {
+      numberOfInputs: 1,
+      numberOfOutputs: 1,
+      outputChannelCount: [2],
+      channelCount: 1,
+      channelCountMode: 'explicit',
+    });
+
+    // Direct sound path (above crossover, with smooth LOS diffraction LP & stereo pan)
+    nodes.directDelay = c.createDelay(0.25);
+    nodes.directDiffLP = c.createBiquadFilter();
+    nodes.directDiffLP.type = 'lowpass';
+    nodes.directDiffLP.frequency.value = Math.min(fs * 0.44, 18000);
+    nodes.directDiffLP.Q.value = LP2_BUTTERWORTH_Q_DB;
+    nodes.directGain = c.createGain();
+    nodes.directGain.gain.value = 0.015;
+    nodes.directPan = c.createStereoPanner();
+    nodes.directPan.pan.value = 0;
+
+    // 7 first-order geometric early reflections
+    nodes.earlySum = c.createGain();
+    nodes.earlySum.gain.value = 1.0;
+    nodes.earlyTaps = [];
+    for (let i = 0; i < 7; i++) {
+      const delay = c.createDelay(0.25);
+      const lp = c.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = Math.min(fs * 0.42, 9000);
+      lp.Q.value = LP2_BUTTERWORTH_Q_DB;
+      const gain = c.createGain();
+      gain.gain.value = 0;
+      const pan = c.createStereoPanner();
+      pan.pan.value = 0;
+      nodes.hp2.connect(delay);
+      delay.connect(lp);
+      lp.connect(gain);
+      gain.connect(pan);
+      pan.connect(nodes.earlySum);
+      nodes.earlyTaps.push({ delay, lp, gain, pan });
+    }
+
+    nodes.caveSum = c.createGain();
+    nodes.caveSum.channelCount = 2;
+    nodes.caveSum.channelCountMode = 'explicit';
+
+    nodes.input.connect(nodes.bank);
+    nodes.bank.connect(nodes.caveSum);
+
+    nodes.input.connect(nodes.alignDelay);
+    nodes.alignDelay.connect(nodes.hp1);
+    nodes.hp1.connect(nodes.hp2);
+
+    nodes.hp2.connect(nodes.fdn);
+    nodes.fdn.connect(nodes.caveSum);
+
+    nodes.hp2.connect(nodes.directDelay);
+    nodes.directDelay.connect(nodes.directDiffLP);
+    nodes.directDiffLP.connect(nodes.directGain);
+    nodes.directGain.connect(nodes.directPan);
+    nodes.directPan.connect(nodes.caveSum);
+
+    nodes.earlySum.connect(nodes.caveSum);
+    return nodes;
+  }
+
+  // ---- Offline echo (impulse response) at the listener ----
+  // Renders one click at the source through the same cave graph as the live sound, without
+  // playing it. Returns stereo samples and t0, the time the direct sound arrives.
+  let renderBusy = null;
+  function renderImpulseResponse(modelState, opts = {}) {
+    if (renderBusy) return renderBusy;
+    renderBusy = doRender(modelState, opts).finally(() => { renderBusy = null; });
+    return renderBusy;
+  }
+
+  async function doRender(modelState, opts) {
+    if (modelState) ingestModelState(modelState);
+    if (opts.freqs) model.modeFreqs = opts.freqs;
+    if (opts.t60s) model.modeT60s = opts.t60s;
+    if (!model.meta) throw new Error('The cave data is not loaded yet.');
+    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!OAC) throw new Error('This browser cannot render audio offline.');
+
+    const fs = opts.sampleRate || 32000;
+    const seconds = opts.seconds || 30;
+    const lead = 0.3; // silence before the click: all parameter ramps have settled
+    const oc = new OAC({ numberOfChannels: 2, length: Math.ceil((lead + seconds) * fs), sampleRate: fs });
+    if (!oc.audioWorklet) throw new Error('AudioWorklet is unavailable (open the page over https or localhost).');
+    await Promise.all([oc.audioWorklet.addModule(MODAL_URL), oc.audioWorklet.addModule(FDN_URL)]);
+
+    // Build and configure the offline graph with the live functions: point ctx and A at it for a moment.
+    // Everything in this block is synchronous, so the live graph never sees the swap.
+    const live = { ctx, A, lastModesSent };
+    let nodes;
+    try {
+      ctx = oc;
+      nodes = buildCaveCore(oc);
+      A = nodes;
+      applyCrossover();
+      sendFdnConfig();
+      sendModesToWorklet();
+      sendGainsToWorklet();
+      updateDirectAndEarlyReflections();
+    } finally {
+      ctx = live.ctx;
+      A = live.A;
+      lastModesSent = live.lastModesSent;
+    }
+    nodes.caveSum.connect(oc.destination);
+
+    const click = oc.createBuffer(1, 1, fs);
+    click.getChannelData(0)[0] = 1;
+    const src = oc.createBufferSource();
+    src.buffer = click;
+    src.connect(nodes.input);
+    src.start(lead);
+
+    // Wait at the first render quantum until both worklets have their settings
+    const settled = Promise.all([workletSettled(nodes.bank), workletSettled(nodes.fdn)]);
+    oc.suspend(128 / fs).then(() => settled).then(() => oc.resume());
+    const out = await oc.startRendering();
+
+    const t0 = lead + computeModalGroupDelay(fs) + (model.directDelaySec || 0);
+    const k0 = Math.floor(lead * fs);
+    const left = out.getChannelData(0).slice(k0);
+    const right = out.getChannelData(1).slice(k0);
+    return {
+      fs,
+      left,
+      right,
+      t0: t0 - lead,
+      lisDome: domeWeight(model.lis),
+      srcDome: domeWeight(model.src),
+      temp: model.temp,
+    };
+  }
+
   // ---- AudioContext startup (idempotent, re-entrant, race-free) ----
 
   async function ensureStarted(modelState) {
@@ -743,91 +930,15 @@ export function createAudioEngine(callbacks = {}) {
           );
         }
 
-        const modalUrl = new URL('./modal-worklet.js', import.meta.url).href;
-        const fdnUrl = new URL('./fdn-worklet.js', import.meta.url).href;
         await Promise.all([
-          localCtx.audioWorklet.addModule(modalUrl),
-          localCtx.audioWorklet.addModule(fdnUrl),
+          localCtx.audioWorklet.addModule(MODAL_URL),
+          localCtx.audioWorklet.addModule(FDN_URL),
           resumeProm,
         ]);
 
-        const fs = localCtx.sampleRate;
-        const nodes = {};
-
-        nodes.input = localCtx.createGain();
-        nodes.input.gain.value = 1.0;
-
-        // LF Modal worklet (mono)
-        nodes.bank = new AudioWorkletNode(localCtx, 'modal-bank', {
-          numberOfInputs: 1,
-          numberOfOutputs: 1,
-          outputChannelCount: [1],
-          channelCount: 1,
-          channelCountMode: 'explicit',
-        });
-
-        // Time alignment delay for HF + Direct + Early Reflections matching Lowpass6 + ZOH (~4.72 ms)
-        nodes.alignDelay = localCtx.createDelay(0.05);
-        nodes.alignDelay.delayTime.value = computeModalGroupDelay(fs);
-
-        // 4th-order Butterworth high-pass crossover (Q strictly in dB per W3C Web Audio spec!)
-        const fcInit = currentCrossoverHz();
-        nodes.hp1 = localCtx.createBiquadFilter();
-        nodes.hp1.type = 'highpass';
-        nodes.hp1.frequency.value = fcInit;
-        nodes.hp1.Q.value = HP1_Q_DB;
-
-        nodes.hp2 = localCtx.createBiquadFilter();
-        nodes.hp2.type = 'highpass';
-        nodes.hp2.frequency.value = fcInit;
-        nodes.hp2.Q.value = HP2_Q_DB;
-
-        // Coupled-room stereo HF FDN worklet
-        nodes.fdn = new AudioWorkletNode(localCtx, 'coupled-fdn', {
-          numberOfInputs: 1,
-          numberOfOutputs: 1,
-          outputChannelCount: [2],
-          channelCount: 1,
-          channelCountMode: 'explicit',
-        });
-
-        // Direct sound path (above crossover, with smooth LOS diffraction LP & stereo pan)
-        nodes.directDelay = localCtx.createDelay(0.25);
-        nodes.directDiffLP = localCtx.createBiquadFilter();
-        nodes.directDiffLP.type = 'lowpass';
-        nodes.directDiffLP.frequency.value = Math.min(fs * 0.44, 18000);
-        nodes.directDiffLP.Q.value = LP2_BUTTERWORTH_Q_DB;
-        nodes.directGain = localCtx.createGain();
-        nodes.directGain.gain.value = 0.015;
-        nodes.directPan = localCtx.createStereoPanner();
-        nodes.directPan.pan.value = 0;
-
-        // 7 first-order geometric early reflections
-        nodes.earlySum = localCtx.createGain();
-        nodes.earlySum.gain.value = 1.0;
-        nodes.earlyTaps = [];
-        for (let i = 0; i < 7; i++) {
-          const delay = localCtx.createDelay(0.25);
-          const lp = localCtx.createBiquadFilter();
-          lp.type = 'lowpass';
-          lp.frequency.value = Math.min(fs * 0.42, 9000);
-          lp.Q.value = LP2_BUTTERWORTH_Q_DB;
-          const gain = localCtx.createGain();
-          gain.gain.value = 0;
-          const pan = localCtx.createStereoPanner();
-          pan.pan.value = 0;
-          nodes.hp2.connect(delay);
-          delay.connect(lp);
-          lp.connect(gain);
-          gain.connect(pan);
-          pan.connect(nodes.earlySum);
-          nodes.earlyTaps.push({ delay, lp, gain, pan });
-        }
+        const nodes = buildCaveCore(localCtx);
 
         // Cave sum (stereo) & Dry compare bypass (stereo)
-        nodes.caveSum = localCtx.createGain();
-        nodes.caveSum.channelCount = 2;
-        nodes.caveSum.channelCountMode = 'explicit';
         nodes.wetGain = localCtx.createGain();
         nodes.wetGain.gain.value = state.dry ? 0 : 1;
 
@@ -872,24 +983,7 @@ export function createAudioEngine(callbacks = {}) {
         nodes.outMeter.fftSize = 256;
         meterBuf = new Float32Array(256);
 
-        // Connect DSP graph
-        nodes.input.connect(nodes.bank);
-        nodes.bank.connect(nodes.caveSum);
-
-        nodes.input.connect(nodes.alignDelay);
-        nodes.alignDelay.connect(nodes.hp1);
-        nodes.hp1.connect(nodes.hp2);
-
-        nodes.hp2.connect(nodes.fdn);
-        nodes.fdn.connect(nodes.caveSum);
-
-        nodes.hp2.connect(nodes.directDelay);
-        nodes.directDelay.connect(nodes.directDiffLP);
-        nodes.directDiffLP.connect(nodes.directGain);
-        nodes.directGain.connect(nodes.directPan);
-        nodes.directPan.connect(nodes.caveSum);
-
-        nodes.earlySum.connect(nodes.caveSum);
+        // Connect DSP graph (the cave core is already wired inside buildCaveCore)
         nodes.caveSum.connect(nodes.wetGain);
         nodes.wetGain.connect(nodes.preMasterSum);
 
@@ -1692,6 +1786,7 @@ export function createAudioEngine(callbacks = {}) {
     silenceEcho,
     getAnalyser: () => (A ? A.analyser : null),
     getSampleRate: () => (ctx ? ctx.sampleRate : 48000),
+    renderImpulseResponse,
     hasActiveAudio,
   };
 }
