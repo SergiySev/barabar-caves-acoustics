@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { createAudioEngine } from './audio.js';
+import { analyseEcho, measuredOctaveRt, roomNumbers, OCTAVES } from './room-numbers.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -1119,6 +1120,7 @@ async function requireAudio() {
 }
 
 function sendPositions() {
+  markEchoStale();
   S.directDist = S.src.distanceTo(S.lis);
   S.losOccluded = checkLosOccluded(S.src, S.lis);
   if (!audio.isReady() || !S.loadedModes) return;
@@ -1327,11 +1329,287 @@ function setMapMode(mode) {
   scheduleMapUpdate(true);
 }
 
+// ---------------------------------------------------------------- echo & numbers
+const ECHO = { stale: true, busy: false, again: false, timer: 0, analysis: null, ir: null, band: 1000, range: 'early', info: null };
+
+function echoTabOpen() {
+  return !$('tabEcho').classList.contains('hide');
+}
+
+// Positions or air changed: the numbers are old. Measure again by itself when the tab is open.
+function markEchoStale() {
+  ECHO.stale = true;
+  if (ECHO.analysis) $('echoStatus').textContent = 'The source, listener or air changed. Measuring again…';
+  if (!echoTabOpen()) return;
+  clearTimeout(ECHO.timer);
+  ECHO.timer = setTimeout(measureEcho, 900);
+}
+
+function echoModeArrays() {
+  const n = S.loadedModes;
+  const freqs = new Float64Array(n);
+  const t60s = new Float64Array(n);
+  for (let k = 0; k < n; k++) {
+    freqs[k] = modeFreq(k);
+    t60s[k] = S.t60[k];
+  }
+  return { freqs, t60s };
+}
+
+async function measureEcho() {
+  if (!S.meta || !S.loadedModes || !S.cellmap) {
+    $('echoStatus').textContent = 'The cave data is still loading.';
+    return;
+  }
+  if (ECHO.busy) {
+    ECHO.again = true;
+    return;
+  }
+  ECHO.busy = true;
+  ECHO.again = false;
+  ECHO.stale = false;
+  $('echoMeasure').disabled = true;
+  $('echoStatus').textContent = 'Measuring… (about 30 s of echo, a few seconds of work)';
+  const started = performance.now();
+  try {
+    S.directDist = S.src.distanceTo(S.lis);
+    S.losOccluded = checkLosOccluded(S.src, S.lis);
+    const ir = await audio.renderImpulseResponse(buildModelState(), { ...echoModeArrays(), seconds: 30 });
+    const analysis = await analyseEcho(ir, OCTAVES);
+    ECHO.ir = ir;
+    ECHO.analysis = analysis;
+    const sec = ((performance.now() - started) / 1000).toFixed(1);
+    const room = ir.lisDome > 0.5 ? 'round room' : 'hall';
+    const srcRoom = ir.srcDome > 0.5 ? 'round room' : 'hall';
+    ECHO.info = { room, srcRoom, temp: ir.temp };
+    $('echoStatus').textContent = `Source in the ${srcRoom}, listener in the ${room}, ${S.directDist.toFixed(1)} m apart, ${ir.temp.toFixed(1)} °C. Done in ${sec} s.`;
+    renderEchoTable();
+    drawEchoPlot();
+  } catch (err) {
+    console.error('Echo measurement failed:', err);
+    $('echoStatus').textContent = 'Could not measure: ' + (err && err.message ? err.message : err);
+    ECHO.stale = true;
+  } finally {
+    ECHO.busy = false;
+    $('echoMeasure').disabled = false;
+    if (ECHO.again) {
+      ECHO.again = false;
+      measureEcho();
+    }
+  }
+}
+
+function fmtT(d) {
+  if (!d) return '–';
+  const v = d.t >= 10 ? d.t.toFixed(0) : d.t.toFixed(1);
+  return v + (d.extended ? '*' : '') + ' s';
+}
+
+function fmtDb(v) {
+  if (!Number.isFinite(v)) return '–';
+  return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1);
+}
+
+function bandLabel(fc) {
+  if (fc === 'all') return 'All';
+  return fc >= 1000 ? `${fc / 1000} kHz` : `${fc} Hz`;
+}
+
+function renderEchoTable() {
+  const a = ECHO.analysis;
+  if (!a) return;
+  const m = S.meta;
+  const inDome = ECHO.ir && ECHO.ir.lisDome > 0.5;
+  const rtMeas = inDome ? m.rt_dome : m.rt_hall;
+  const rows = a.bands.map((b) => {
+    const meas = b.fc === 'all' ? null : measuredOctaveRt(m.bands, rtMeas, b.fc);
+    const sel = ECHO.band === b.fc ? ' class="sel"' : '';
+    const label = bandLabel(b.fc);
+    return `<tr tabindex="0" data-band="${b.fc}"${sel} aria-label="${label}: decay ${fmtT(b.t30)}">` +
+      `<td>${label}</td><td>${fmtT(b.t30)}</td><td class="meas">${meas ? (meas >= 10 ? meas.toFixed(0) : meas.toFixed(1)) + ' s' : '–'}</td>` +
+      `<td>${fmtT(b.edt)}</td><td>${fmtDb(b.c80)}</td><td>${fmtDb(b.c50)}</td></tr>`;
+  });
+  $('echoBody').innerHTML = rows.join('');
+  $('echoBandName').textContent = bandLabel(ECHO.band);
+
+  const vol = inDome ? (m.dome && m.dome.volume) : (m.hall && m.hall.volume);
+  const rn = roomNumbers(a, vol);
+  const all = a.bands[0];
+  const parts = [];
+  if (all && Number.isFinite(all.ts)) parts.push(`<b>Centre time:</b> ${(all.ts * 1000).toFixed(0)} ms.`);
+  if (rn) {
+    parts.push(`<b>Schroeder frequency</b> of the ${ECHO.info.room} (${vol.toFixed(0)} m³): about ${rn.schroederHz.toFixed(0)} Hz.`);
+    parts.push(`<b>Critical distance:</b> ${(rn.criticalDistM * 100).toFixed(0)} cm. Farther from the source, the echo is louder than the direct sound.`);
+  }
+  $('echoSingle').innerHTML = parts.join(' ');
+}
+
+function setEchoRange(r) {
+  ECHO.range = r;
+  for (const [id, key] of [['echoEarly', 'early'], ['echoFull', 'full']]) {
+    $(id).classList.toggle('on', r === key);
+    $(id).setAttribute('aria-pressed', String(r === key));
+  }
+  drawEchoPlot();
+}
+
+function drawEchoPlot() {
+  const cv = $('echoPlot');
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = cv.clientWidth || 320;
+  const H = cv.clientHeight || 170;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(H * dpr);
+  }
+  const g = cv.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, W, H);
+  const css = getComputedStyle(document.documentElement);
+  const dim = css.getPropertyValue('--dim').trim() || '#9aa2b1';
+  const line = css.getPropertyValue('--line').trim() || '#303642';
+  const accent = css.getPropertyValue('--accent').trim() || '#e8c268';
+  const lisCol = css.getPropertyValue('--lis').trim() || '#4db3ff';
+  g.font = '10.5px system-ui, -apple-system, sans-serif';
+
+  const a = ECHO.analysis;
+  if (!a) {
+    g.fillStyle = dim;
+    g.fillText('No echo yet: press "Measure at these positions".', 10, H / 2);
+    return;
+  }
+  const b = a.bands.find((x) => x.fc === ECHO.band) || a.bands[0];
+  const early = ECHO.range === 'early';
+  const tMin = early ? -0.01 : 0;
+  const tMax = early ? 0.25 : Math.max(1, Math.ceil((b.nEnd - a.n0) * a.binSec));
+  const dbMin = -60;
+  const L = 30, R = 6, T = 8, B = 18;
+  const x = (t) => L + ((t - tMin) / (tMax - tMin)) * (W - L - R);
+  const y = (v) => T + (Math.max(dbMin, Math.min(0, v)) / dbMin) * (H - T - B);
+
+  // grid and axes
+  g.strokeStyle = line;
+  g.lineWidth = 1;
+  g.fillStyle = dim;
+  for (let v = 0; v >= dbMin; v -= 20) {
+    g.beginPath(); g.moveTo(L, y(v) + 0.5); g.lineTo(W - R, y(v) + 0.5); g.stroke();
+    g.fillText(`${v}`, 4, y(v) + 3.5);
+  }
+  const ticks = early ? [0, 0.05, 0.08, 0.1, 0.15, 0.2, 0.25] : niceTicks(tMax);
+  for (const t of ticks) {
+    g.beginPath(); g.moveTo(x(t) + 0.5, T); g.lineTo(x(t) + 0.5, H - B); g.stroke();
+    const lab = t === 0 ? (early ? '0 ms' : '0 s') : early ? `${Math.round(t * 1000)}` : `${t}`;
+    const lw = g.measureText(lab).width;
+    g.fillText(lab, Math.min(W - lw - 2, Math.max(L - 4, x(t) - lw / 2)), H - 5);
+  }
+  g.fillText('dB', 4, H - 5);
+
+  // level: energy per pixel column, relative to the peak
+  const n0 = a.n0;
+  const w = b.w;
+  const cols = Math.max(2, Math.floor(W - L - R));
+  const peakLin = Math.pow(10, b.peak / 10);
+  g.strokeStyle = lisCol;
+  g.lineWidth = 1.2;
+  g.beginPath();
+  let first = true;
+  for (let c = 0; c < cols; c++) {
+    const t0 = tMin + (c / cols) * (tMax - tMin);
+    const t1 = tMin + ((c + 1) / cols) * (tMax - tMin);
+    const i0 = Math.max(0, n0 + Math.floor(t0 / a.binSec));
+    const i1 = Math.min(w.length, Math.max(i0 + 1, n0 + Math.floor(t1 / a.binSec)));
+    let e = 0;
+    for (let i = i0; i < i1; i++) e += w[i];
+    e /= Math.max(1, i1 - i0);
+    const v = e > 0 ? 10 * Math.log10(e / peakLin) : dbMin;
+    const px = x(t0);
+    if (first) { g.moveTo(px, y(v)); first = false; } else g.lineTo(px, y(v));
+  }
+  g.stroke();
+
+  // decay curve (Schroeder)
+  g.strokeStyle = accent;
+  g.setLineDash([5, 3]);
+  g.lineWidth = 1.4;
+  g.beginPath();
+  first = true;
+  for (let c = 0; c <= cols; c++) {
+    const t = Math.max(0, tMin + (c / cols) * (tMax - tMin));
+    const i = n0 + Math.round(t / a.binSec);
+    if (i >= b.edcDb.length) break;
+    const px = x(t);
+    if (first) { g.moveTo(px, y(b.edcDb[i])); first = false; } else g.lineTo(px, y(b.edcDb[i]));
+  }
+  g.stroke();
+  g.setLineDash([]);
+
+  if (early) {
+    // 50 and 80 ms marks of C50 and C80
+    g.fillStyle = dim;
+    for (const [t, lab] of [[0.05, 'C50'], [0.08, 'C80']]) g.fillText(lab, x(t) + 2, H - B - 4);
+  }
+}
+
+function niceTicks(tMax) {
+  const step = tMax > 20 ? 5 : tMax > 8 ? 2 : tMax > 3 ? 1 : 0.5;
+  const out = [];
+  for (let t = 0; t <= tMax + 1e-9; t += step) out.push(+t.toFixed(2));
+  return out;
+}
+
+// ---------------------------------------------------------------- repeated impulses
+const IMPULSES = ['clap', 'balloon', 'drum'];
+const REPEAT = { kind: null, timer: 0 };
+
+function fireImpulse(kind) {
+  if (!audio.isReady()) return;
+  if (kind === 'clap') audio.triggerClap();
+  else if (kind === 'balloon') audio.triggerBalloon();
+  else if (kind === 'drum') audio.triggerDrum();
+  wakeSpectrum();
+}
+
+function markRepeating(kind, on) {
+  const b = $(kind);
+  if (!b.dataset.label) b.dataset.label = b.textContent;
+  b.textContent = on ? `Stop (every ${$('repeat').value} s)` : b.dataset.label;
+  b.setAttribute('aria-pressed', String(on));
+  b.classList.toggle('on', on);
+}
+
+function startRepeat(kind) {
+  const sec = +$('repeat').value;
+  if (!(sec > 0)) return;
+  REPEAT.kind = kind;
+  REPEAT.timer = setInterval(() => fireImpulse(kind), sec * 1000);
+  markRepeating(kind, true);
+}
+
+function stopRepeat() {
+  if (REPEAT.timer) clearInterval(REPEAT.timer);
+  if (REPEAT.kind) markRepeating(REPEAT.kind, false);
+  REPEAT.kind = null;
+  REPEAT.timer = 0;
+}
+
+async function onImpulse(kind) {
+  if (REPEAT.kind === kind) {
+    stopRepeat();
+    return;
+  }
+  if (!(await requireAudio())) return;
+  stopRepeat();
+  fireImpulse(kind);
+  startRepeat(kind);
+}
+
 function setSoundMode(kind) {
   $('sound').value = kind;
   for (const k of ['voice', 'tone', 'clap', 'balloon', 'drum', 'sweep', 'file', 'mic']) {
     $('ui-' + k).classList.toggle('hide', kind !== k);
   }
+  $('ui-repeat').classList.toggle('hide', !IMPULSES.includes(kind));
+  if (REPEAT.kind && REPEAT.kind !== kind) stopRepeat();
   if (audio.isReady()) {
     audio.setMode(kind);
   }
@@ -1652,11 +1930,14 @@ function drawSpectrumFrame(readLive) {
 
 // ---------------------------------------------------------------- tabs & keyboard shortcuts
 function selectTab(name) {
-  const isPlay = name === 'play';
-  $('tabBtnPlay').setAttribute('aria-selected', String(isPlay));
-  $('tabBtnMap').setAttribute('aria-selected', String(!isPlay));
-  $('tabPlay').classList.toggle('hide', !isPlay);
-  $('tabMap').classList.toggle('hide', isPlay);
+  for (const [btn, pane, key] of [['tabBtnPlay', 'tabPlay', 'play'], ['tabBtnMap', 'tabMap', 'map'], ['tabBtnEcho', 'tabEcho', 'echo']]) {
+    $(btn).setAttribute('aria-selected', String(name === key));
+    $(pane).classList.toggle('hide', name !== key);
+  }
+  if (name === 'echo') {
+    drawEchoPlot();
+    if (ECHO.stale) measureEcho();
+  }
 }
 
 function bindUI() {
@@ -1666,6 +1947,22 @@ function bindUI() {
   // Tabs
   $('tabBtnPlay').onclick = () => selectTab('play');
   $('tabBtnMap').onclick = () => selectTab('map');
+  $('tabBtnEcho').onclick = () => selectTab('echo');
+
+  // Echo & numbers
+  $('echoMeasure').onclick = () => measureEcho();
+  $('echoEarly').onclick = () => setEchoRange('early');
+  $('echoFull').onclick = () => setEchoRange('full');
+  const pickRow = (e) => {
+    const tr = e.target.closest('tr[data-band]');
+    if (!tr) return;
+    ECHO.band = tr.dataset.band === 'all' ? 'all' : +tr.dataset.band;
+    renderEchoTable();
+    drawEchoPlot();
+  };
+  $('echoBody').onclick = pickRow;
+  $('echoBody').onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickRow(e); } };
+  window.addEventListener('resize', () => { if (!$('tabEcho').classList.contains('hide')) drawEchoPlot(); });
 
   // Audio bar
   $('start').onclick = async () => {
@@ -1677,6 +1974,7 @@ function bindUI() {
   };
   $('stopAll').onclick = () => {
     specHint = '';
+    stopRepeat();
     if (audio.isReady()) audio.stopSources();
     updateSpecInfo();
   };
@@ -1743,21 +2041,15 @@ function bindUI() {
     setMapFreq(f, true);
   };
 
-  // Impulses
-  $('clap').onclick = async () => {
-    if (!(await requireAudio())) return;
-    audio.triggerClap();
-    wakeSpectrum();
-  };
-  $('balloon').onclick = async () => {
-    if (!(await requireAudio())) return;
-    audio.triggerBalloon();
-    wakeSpectrum();
-  };
-  $('drum').onclick = async () => {
-    if (!(await requireAudio())) return;
-    audio.triggerDrum();
-    wakeSpectrum();
+  // Impulses (one hit, or repeated every N seconds)
+  for (const kind of IMPULSES) {
+    $(kind).onclick = () => onImpulse(kind);
+  }
+  $('repeat').onchange = () => {
+    if (!REPEAT.kind) return;
+    const kind = REPEAT.kind;
+    stopRepeat();
+    if (+$('repeat').value > 0) startRepeat(kind);
   };
 
   // Log sweep
@@ -1835,6 +2127,7 @@ function bindUI() {
     if (audio.isReady()) {
       audio.updateTemperature(S.temp, freqs, t60s, S.fmaxLoaded);
     }
+    markEchoStale();
     scheduleMapUpdate(true);
     updateModeTable();
     drawSpectrumFrame(false);
@@ -1899,6 +2192,7 @@ function bindUI() {
         audio.toggleMute();
       }
     } else if (e.key === 'Escape') {
+      stopRepeat();
       if (audio.isReady()) {
         e.preventDefault();
         audio.stopSources();
@@ -1959,6 +2253,7 @@ async function loadRemainingTiers() {
         audio.updateModelData(buildModelState());
         sendPositions();
       }
+      markEchoStale();
       scheduleMapUpdate(true);
       updateModeTable();
       drawSpectrumFrame(false);

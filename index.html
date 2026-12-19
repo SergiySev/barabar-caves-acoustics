@@ -152,6 +152,10 @@
   .hero-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 44px; align-items: center; padding: 30px 0 52px; }
   .hero h1 { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; font-weight: 600;
              font-size: clamp(31px, 4.3vw, 46px); line-height: 1.08; letter-spacing: -0.01em; margin: 0 0 16px; }
+  .facts { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 0; margin: 0 0 20px; }
+  .facts li { margin: 0; display: flex; flex-direction: column; }
+  .facts b { font-size: 24px; font-weight: 650; color: #e8c268; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .facts span { font-size: 13.5px; color: #9aa1ad; }
   .hero .lead { color: #c3c8d1; font-size: 18px; line-height: 1.55; margin: 0 0 24px; max-width: 34em; }
   .cta { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 460px; }
   .cta .btn { text-align: center; padding-left: 12px; padding-right: 12px; }
@@ -205,6 +209,11 @@
     <div class="hero-grid">
       <div>
         <h1>Barabar caves: what the measurements say</h1>
+        <ul class="facts" aria-label="Key numbers">
+          <li><b>34.4 Hz</b><span>in four caves</span></li>
+          <li><b>46 s</b><span>longest ring (59.7 Hz)</span></li>
+          <li><b>0.849 m</b><span>unit of length</span></li>
+        </ul>
         <p class="lead">About 2,250 years ago, seven caves were cut into granite in Bihar, India. Their walls shine like mirrors, and a clap inside rings for many seconds. Here you can hear one of these caves in your browser, and read what the measurements really show.</p>
         <div class="cta">
           <a class="btn primary" href="./viewer/">Open the 3D sound model</a>
@@ -291,6 +300,7 @@ The calculations were made with the help of Claude, an AI model by Anthropic. No
   <li><a href="#work">Work and polish</a></li>
   <li><a href="#claims">Claims that do not hold</a></li>
   <li><a href="#open">Open questions</a></li>
+  <li><a href="#checks">How it was checked</a></li>
   <li><a href="#limits">Limits and corrections</a></li>
   <li><a href="#refs">Credits and references</a></li>
 </ol>
@@ -525,7 +535,25 @@ The calculations were made with the help of Claude, an AI model by Anthropic. No
   <li><b>Why are the floors of Karan Chopar and Sudama level within 6 cm,</b> on two sides of the rock?</li>
 </ul>
 
-<h2 id="limits">11. Limits and corrections</h2>
+<h2 id="checks">11. How it was checked</h2>
+<p>Every check below gives a number. You can repeat most of them with the scripts in the folder <code>analysis/</code> and the tests in <code>plugin/tests/</code>.</p>
+<div class="tw"><table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>The resonance solver on a simple box, where the exact answer is known</td><td>Within 0.01 Hz</td></tr>
+<tr><td>Computed against measured resonances, five caves (<a href="#sound">section 2</a>)</td><td>Within 0.1 to 0.6 Hz</td></tr>
+<tr><td>Doors measured on the phone scans against the laser values (<a href="#doors">section 5</a>)</td><td>Within 1 to 3 cm</td></tr>
+<tr><td>The shared 34.4 Hz against 200,000 random sets of caves</td><td>Happens by chance in 0.01 to 0.2 % of the sets</td></tr>
+<tr><td>The unit of length against random plan sizes (<a href="#unit">section 4</a>)</td><td>Random sizes reach the same score in about 1 of 10,000 trials</td></tr>
+<tr><td>The unit of length against the heights</td><td>No fit: 12 to 14 % by chance</td></tr>
+<tr><td>Wall lean in a model of Karan Chopar (<a href="#lean">section 6</a>)</td><td>Moves resonances by 2.3 % at most</td></tr>
+<tr><td>Music plugin: automatic tests (66 tests, 722 single checks)</td><td>All pass (16 December 2026)</td></tr>
+<tr><td>Music plugin: Apple's <code>auval</code> check of the AU</td><td>Passes. The AU runs in GarageBand.</td></tr>
+<tr><td>Music plugin: computer load, 60 s of noise at 48 kHz</td><td>About 4 % of one processor core</td></tr>
+<tr><td>Music plugin: VST3 in a music app</td><td>Not tested yet</td></tr>
+</table></div>
+<p class="note"><b>Not a check:</b> the sound model and the plugin use the measured decay times of the Chevalier report as input. So their decay times agree with the measurements by design. In the sound model, 19 of the 644 resonances are also set to the measured frequency. The other 625 are computed.</p>
+
+<h2 id="limits">12. Limits and corrections</h2>
 <ul>
   <li><b>No field work.</b> Everything here rests on measurements by others.</li>
   <li><b>AI help.</b> The scripts and the text were written with an AI model. The author checked the logic, but is not an acoustician or an archaeologist.</li>
@@ -541,7 +569,7 @@ The calculations were made with the help of Claude, an AI model by Anthropic. No
   <li><b>Door heights were first said to be missing from the reports.</b> They are in the Lazime report.</li>
 </ul>
 
-<h2 id="refs">12. Credits and references</h2>
+<h2 id="refs">13. Credits and references</h2>
 <ul>
   <li><b>3D scans:</b> Benjamin Biard (dbscans), Sketchfab, licence CC BY-NC-SA 4.0. Models used: <a href="https://sketchfab.com/3d-models/none-ba8533c124aa44f7a73a8b3bc42fd05b">Sudama</a>, <a href="https://sketchfab.com/3d-models/none-62870c07045b4109b240ccbdfa9d3031">Karan Chopar</a>, <a href="https://sketchfab.com/3d-models/none-53e4e9a5b23c4e05bce4d9737716abc9">Gopika</a>, <a href="https://sketchfab.com/3d-models/none-593336c4e30f46838949c180b7e6602c">Vapiyaka &amp; Vadathika</a>. The mesh in the sound model is a reduced copy of the Sudama scan and keeps that licence.</li>
   <li><b>Reports for Jayan Films (BAM):</b> M. Chevalier and C. Bruel, acoustic study "Barabar 2023"; AGP, geometry study; Lazime, surveyor's study; G. Margueritte, stonecutter's study; roughness sheets.</li>

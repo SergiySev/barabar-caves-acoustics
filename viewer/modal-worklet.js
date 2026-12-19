@@ -162,6 +162,9 @@ class ModalBank extends AudioWorkletProcessor {
         a2[i] = r * r;
         b[i] = (T * r * Math.sin(wd * T)) / wd;
       }
+    } else if (m.type === 'ping') {
+      // Messages arrive in order: the reply means every earlier message is applied
+      this.port.postMessage({ type: 'pong' });
     } else if (m.type === 'gains') {
       // Guard gains arriving before modes or with mismatched length during tier transition
       if (!this.gsT || !this.grT) return;

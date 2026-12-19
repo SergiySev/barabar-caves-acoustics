@@ -384,6 +384,9 @@ class CoupledFDN extends AudioWorkletProcessor {
       if (typeof m.rh === 'number') this.rh = m.rh;
       if (typeof m.fCross === 'number') this.fCross = m.fCross;
       this._recalcPhysics();
+    } else if (m.type === 'ping') {
+      // Messages arrive in order: the reply means every earlier message is applied
+      this.port.postMessage({ type: 'pong' });
     } else if (m.type === 'rooms') {
       // Smooth room weights in [0, 1] (typically 1/0, or blended right at the doorway)
       if (typeof m.srcDome === 'number') {
