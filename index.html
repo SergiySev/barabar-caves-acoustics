@@ -166,18 +166,39 @@
   .btn:hover { border-color: #8a919e; }
   .btn.primary { background: #e8c268; border-color: #e8c268; color: #1a1a1a; }
   .btn.primary:hover { background: #f2d184; border-color: #f2d184; }
-  /* dry/wet player */
-  .listen { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0 6px; }
-  .listen button { font: inherit; font-size: 15px; cursor: pointer; border-radius: 8px; padding: 7px 13px;
-                   border: 1px solid var(--border); background: var(--page); color: var(--text-primary); }
-  .listen button:hover { border-color: #8a919e; }
-  .listen button:focus-visible { outline: 2px solid #e8c268; outline-offset: 2px; }
-  .listen .play { font-weight: 650; min-width: 92px; }
-  .listen .which { display: inline-flex; flex-wrap: wrap; gap: 4px; }
-  .listen .which button[aria-pressed="true"] { background: #e8c268; border-color: #e8c268; color: #1a1a1a; font-weight: 650; }
-  .listen-bar { position: relative; height: 6px; border-radius: 3px; background: var(--grid); cursor: pointer; margin: 8px 0 4px; }
-  .listen-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 3px; background: #e8c268; }
-  .listen-time { font-size: 13px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+  /* dry/wet player: a round button to play, a line to move in time, and one joined row to choose what you hear */
+  .player { border: 1px solid var(--border); border-radius: 14px; background: var(--page); padding: 18px; margin: 10px 0 12px; }
+  .player-top { display: flex; align-items: center; gap: 16px; }
+  .player .play { flex: none; width: 60px; height: 60px; border: 0; border-radius: 50%; padding: 0; cursor: pointer;
+                  display: grid; place-items: center; position: relative; background: #e8c268; color: #1a1a1a; }
+  .player .play:hover { background: #f2d184; }
+  .player .play svg { width: 26px; height: 26px; fill: currentColor; }
+  .player .play .i-pause, .player[data-state="playing"] .play .i-play { display: none; }
+  .player[data-state="playing"] .play .i-pause { display: block; }
+  .player[data-state="loading"] .play { cursor: progress; }
+  .player[data-state="loading"] .play::after { content: ""; position: absolute; inset: -5px; border-radius: 50%;
+                  border: 3px solid #e8c268; border-right-color: transparent; animation: player-turn 0.9s linear infinite; }
+  @keyframes player-turn { to { transform: rotate(1turn); } }
+  @media (prefers-reduced-motion: reduce) { .player[data-state="loading"] .play::after { animation-duration: 4s; } }
+  .player-main { flex: 1; min-width: 0; }
+  .player-title { font-weight: 650; line-height: 1.3; }
+  .player-time { display: flex; justify-content: space-between; font-size: 13px; line-height: 1.3; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+  .player .seek { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 24px; margin: 0; background: none; cursor: pointer; --at: 0%; }
+  .player .seek::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, #e8c268 var(--at), var(--axis) var(--at)); }
+  .player .seek::-moz-range-track { height: 6px; border-radius: 3px; background: var(--axis); }
+  .player .seek::-moz-range-progress { height: 6px; border-radius: 3px; background: #e8c268; }
+  .player .seek::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -5px; border: 0; border-radius: 50%; background: var(--text-primary); }
+  .player .seek::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--text-primary); }
+  .player .which { border: 0; padding: 0; margin: 16px 0 0; min-width: 0; }
+  .player .which legend { padding: 0; margin-bottom: 6px; font-size: 14px; color: var(--text-secondary); }
+  .player .row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; padding: 3px; border-radius: 10px; background: var(--grid); }
+  .player .row label { position: relative; display: grid; place-items: center; min-height: 44px; padding: 4px 6px; border-radius: 8px;
+                       font-size: 15px; line-height: 1.2; text-align: center; cursor: pointer; }
+  .player .row input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .player .row label:hover { background: var(--surface-1); }
+  .player .row label:has(:checked) { background: var(--text-primary); color: var(--surface-1); font-weight: 650; }
+  .player .play:focus-visible, .player .seek:focus-visible, .player .row label:has(:focus-visible) { outline: 2px solid var(--link); outline-offset: 2px; }
+  @media (max-width: 520px) { .player { padding: 14px; } .player .row { grid-template-columns: 1fr 1fr; } }
   .hero .hint { color: #9aa1ad; font-size: 14px; margin: 14px 0 0; max-width: 34em; }
   .shot { display: block; text-decoration: none; }
   .shot img { display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid #3a404b; }
@@ -260,20 +281,29 @@ The calculations were made with the help of Claude, an AI model by Anthropic. No
   <li><b>macOS 11 or newer,</b> on Apple Silicon and Intel.</li>
 </ul>
 <h3>Listen</h3>
-<div id="listen">
-  <div class="listen">
-    <button type="button" class="play" aria-label="Play">▶ Play</button>
-    <span class="which" role="group" aria-label="What you hear">
-      <button type="button" data-k="dry" aria-pressed="false">Dry voice</button>
-      <button type="button" data-k="hall" aria-pressed="true">Hall</button>
-      <button type="button" data-k="round-room" aria-pressed="false">Round room</button>
-      <button type="button" data-k="doorway" aria-pressed="false">Doorway</button>
-    </span>
+<div class="player" id="listen" data-state="paused">
+  <div class="player-top">
+    <button type="button" class="play" aria-label="Play">
+      <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.6v16.8a1 1 0 0 0 1.5.86l14-8.4a1 1 0 0 0 0-1.72l-14-8.4A1 1 0 0 0 7 3.6z"/></svg>
+      <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="3" width="5.5" height="18" rx="1.2"/><rect x="14" y="3" width="5.5" height="18" rx="1.2"/></svg>
+    </button>
+    <div class="player-main">
+      <div class="player-title" role="status">In the hall</div>
+      <input type="range" class="seek" min="0" max="40" step="any" value="0" aria-label="Position in the recording">
+      <div class="player-time"><span class="t-now">0:00</span><span class="t-all">0:40</span></div>
+    </div>
   </div>
-  <div class="listen-bar" role="slider" tabindex="0" aria-label="Position in the recording" aria-valuemin="0" aria-valuemax="40" aria-valuenow="0"><i></i></div>
-  <div class="listen-time">0:00</div>
+  <fieldset class="which">
+    <legend>Choose where the voice sounds. You can switch while it plays.</legend>
+    <div class="row">
+      <label><input type="radio" name="place" value="dry" data-title="Without echo">No echo</label>
+      <label><input type="radio" name="place" value="hall" data-title="In the hall" checked>Hall</label>
+      <label><input type="radio" name="place" value="round-room" data-title="In the round room">Round room</label>
+      <label><input type="radio" name="place" value="doorway" data-title="Through the doorway">Doorway</label>
+    </div>
+  </fieldset>
 </div>
-<p class="note">Switch while it plays: all four versions run at the same time, so you hear the same word. The cave versions use the “Real cave” presets of the plugin (Mix 45%). All four have the same loudness. Use headphones: the echo is in stereo, and the deep notes are lost on phone speakers.</p>
+<p class="note">Use headphones: the echo is in stereo, and phone speakers lose the deep notes. The cave versions use the “Real cave” presets of the plugin (Mix 45%). All four have the same loudness.</p>
 <p><a class="btn primary" style="background:#e8c268;border-color:#e8c268;color:#1a1a1a" href="https://github.com/SergiySev/barabar-caves-acoustics/releases/latest">Download for macOS</a></p>
 <p>No Mac, or you have your own reverb? <a href="https://github.com/SergiySev/barabar-caves-acoustics/releases/download/ir-v1.0/Sudama-Cave-IR-1.0.zip">Download the echo files</a> (WAV, 26 MB) and load them into any convolution reverb, on any system: Space Designer, Hybrid Reverb, ReaVerb, REVerence and others.</p>
 <h3>How to install</h3>
@@ -768,12 +798,14 @@ Source: <a href="https://github.com/SergiySev/barabar-caves-acoustics">github.co
   const root = document.getElementById('listen');
   if (!root || !(window.AudioContext || window.webkitAudioContext)) { if (root) root.hidden = true; return; }
   const keys = ['dry', 'hall', 'round-room', 'doorway'];
-  const playBtn = root.querySelector('.play'), bar = root.querySelector('.listen-bar'), fill = bar.querySelector('i');
-  const time = root.querySelector('.listen-time'), choice = [...root.querySelectorAll('.which button')];
-  let ctx, buffers, gains, sources = [], startedAt = 0, offset = 0, playing = false, loading = null, chosen = 'hall', timer = 0;
+  const playBtn = root.querySelector('.play'), bar = root.querySelector('.seek'), title = root.querySelector('.player-title');
+  const tNow = root.querySelector('.t-now'), tAll = root.querySelector('.t-all'), choice = [...root.querySelectorAll('.which input')];
+  // The browser may keep an old choice after a reload, so read it from the page
+  let picked = choice.find((c) => c.checked), dragging = false;
+  let ctx, buffers, gains, sources = [], startedAt = 0, offset = 0, playing = false, loading = null, timer = 0;
   const fmt = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
-  const length = () => Math.max(...keys.map((k) => buffers[k].duration));
-  const now = () => Math.max(0, Math.min(playing ? offset + ctx.currentTime - startedAt : offset, buffers ? length() : 0));
+  const length = () => (buffers ? Math.max(...keys.map((k) => buffers[k].duration)) : 40);
+  const now = () => Math.max(0, Math.min(playing ? offset + ctx.currentTime - startedAt : offset, length()));
 
   function load() {
     loading ||= (async () => {
@@ -784,10 +816,14 @@ Source: <a href="https://github.com/SergiySev/barabar-caves-acoustics">github.co
         return ctx.decodeAudioData(await r.arrayBuffer());
       }));
       buffers = Object.fromEntries(keys.map((k, i) => [k, list[i]]));
-      gains = Object.fromEntries(keys.map((k) => { const g = ctx.createGain(); g.gain.value = k === chosen ? 1 : 0; g.connect(ctx.destination); return [k, g]; }));
-      bar.setAttribute('aria-valuemax', Math.round(length()));
+      gains = Object.fromEntries(keys.map((k) => { const g = ctx.createGain(); g.gain.value = k === picked.value ? 1 : 0; g.connect(ctx.destination); return [k, g]; }));
     })();
     return loading;
+  }
+  function setState(state) {
+    root.dataset.state = state;
+    playBtn.setAttribute('aria-label', state === 'playing' ? 'Pause' : 'Play');
+    title.textContent = state === 'loading' ? 'Loading…' : picked.dataset.title;
   }
   function stopSources() { sources.forEach((s) => { s.onended = null; try { s.stop(); } catch (e) {} }); sources = []; }
   function start(at) {
@@ -795,46 +831,50 @@ Source: <a href="https://github.com/SergiySev/barabar-caves-acoustics">github.co
     offset = at; startedAt = ctx.currentTime + 0.05;
     sources = keys.map((k) => { const s = ctx.createBufferSource(); s.buffer = buffers[k]; s.connect(gains[k]); s.start(startedAt, at); return s; });
     sources[0].onended = () => { if (playing && now() >= length() - 0.1) { pause(); offset = 0; draw(); } };
-    playing = true; playBtn.textContent = '❚❚ Pause'; playBtn.setAttribute('aria-label', 'Pause');
+    playing = true; setState('playing');
     cancelAnimationFrame(timer); const tick = () => { draw(); if (playing) timer = requestAnimationFrame(tick); }; tick();
   }
-  function pause() {
-    offset = now(); playing = false; stopSources();
-    playBtn.textContent = '▶ Play'; playBtn.setAttribute('aria-label', 'Play');
-  }
+  function pause() { offset = now(); playing = false; stopSources(); setState('paused'); }
   function draw() {
-    const t = buffers ? now() : 0, total = buffers ? length() : 40;
-    fill.style.width = (100 * t / total) + '%';
-    time.textContent = fmt(t) + ' / ' + fmt(total);
-    bar.setAttribute('aria-valuenow', Math.round(t));
+    const total = length();
+    bar.max = total;
+    if (!dragging) bar.value = now();
+    const t = Number(bar.value);
+    bar.style.setProperty('--at', (100 * t / total) + '%');
+    bar.setAttribute('aria-valuetext', fmt(t) + ' of ' + fmt(Math.round(total)));
+    tNow.textContent = fmt(t); tAll.textContent = fmt(Math.round(total));
   }
-  async function play(at) {
-    playBtn.disabled = true; time.textContent = 'Loading…';
-    try { await load(); await ctx.resume(); start(at ?? (offset >= length() - 0.1 ? 0 : offset)); }
-    catch (e) { time.textContent = 'The sound could not load. Please reload the page.'; loading = null; }
-    finally { playBtn.disabled = false; }
+  async function play() {
+    if (root.dataset.state === 'loading') return;
+    setState('loading');
+    try {
+      const ready = load();
+      ctx.resume();                       // Safari allows sound only right after the click, before the files are here
+      await ready; await ctx.resume();
+      start(offset >= length() - 0.1 ? 0 : offset);
+    } catch (e) { loading = null; setState('paused'); title.textContent = 'The sound could not load. Press play to try again.'; }
   }
   playBtn.addEventListener('click', () => (playing ? pause() : play()));
-  choice.forEach((b) => b.addEventListener('click', () => {
-    chosen = b.dataset.k;
-    choice.forEach((c) => c.setAttribute('aria-pressed', String(c === b)));
+  choice.forEach((c) => c.addEventListener('change', () => {
+    picked = c;
     if (gains) keys.forEach((k) => {
       const g = gains[k].gain; g.cancelScheduledValues(ctx.currentTime);
-      g.setValueAtTime(g.value, ctx.currentTime); g.linearRampToValueAtTime(k === chosen ? 1 : 0, ctx.currentTime + 0.04);
+      g.setValueAtTime(g.value, ctx.currentTime); g.linearRampToValueAtTime(k === c.value ? 1 : 0, ctx.currentTime + 0.04);
     });
-    if (!playing) play();
+    if (playing) setState('playing'); else play();
   }));
   function seek(at) { at = Math.max(0, Math.min(at, length() - 0.1)); if (playing) start(at); else { offset = at; draw(); } }
-  bar.addEventListener('click', async (e) => {
-    const f = (e.clientX - bar.getBoundingClientRect().left) / bar.clientWidth;
-    await load(); seek(f * length());
-  });
-  bar.addEventListener('keydown', async (e) => {
+  // While you drag, only the time moves. The sound jumps when you let go.
+  bar.addEventListener('input', () => { dragging = true; draw(); });
+  const drop = () => { if (dragging) { dragging = false; seek(Number(bar.value)); } };
+  bar.addEventListener('change', drop);
+  ['pointerup', 'pointercancel'].forEach((e) => window.addEventListener(e, drop));   // no "change" if you return to the same place
+  bar.addEventListener('keydown', (e) => {
     const step = { ArrowRight: 5, ArrowLeft: -5, ArrowUp: 5, ArrowDown: -5 }[e.key];
-    if (step === undefined && e.key !== 'Home') return;
-    e.preventDefault(); await load(); seek(e.key === 'Home' ? 0 : now() + step);
+    if (step === undefined) return;
+    e.preventDefault(); seek(now() + step);
   });
-  draw();
+  setState('paused'); draw();
 })();
 </script>
 </body>
