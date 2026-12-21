@@ -64,7 +64,7 @@ class Lowpass6 {
 }
 
 class ModalBank extends AudioWorkletProcessor {
-  constructor() {
+  constructor(options) {
     super();
     this.D = Math.max(1, Math.round(sampleRate / 1500));
     this.fsLow = sampleRate / this.D;
@@ -100,6 +100,7 @@ class ModalBank extends AudioWorkletProcessor {
     this.postedSilent = true;
     this._meterMsg = { type: 'level', peak: 0, hasEnergy: false };
 
+    for (const m of options.processorOptions?.setup ?? []) this.onMessage(m);
     this.port.onmessage = (e) => this.onMessage(e.data);
   }
 
@@ -162,9 +163,6 @@ class ModalBank extends AudioWorkletProcessor {
         a2[i] = r * r;
         b[i] = (T * r * Math.sin(wd * T)) / wd;
       }
-    } else if (m.type === 'ping') {
-      // Messages arrive in order: the reply means every earlier message is applied
-      this.port.postMessage({ type: 'pong' });
     } else if (m.type === 'gains') {
       // Guard gains arriving before modes or with mismatched length during tier transition
       if (!this.gsT || !this.grT) return;

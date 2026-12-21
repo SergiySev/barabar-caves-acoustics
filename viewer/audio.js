@@ -150,17 +150,6 @@ function trilinearShapes(model, pos, count, out) {
 const MODAL_URL = new URL('./modal-worklet.js', import.meta.url).href;
 const FDN_URL = new URL('./fdn-worklet.js', import.meta.url).href;
 
-// Resolves when the worklet has applied every message sent before (ports keep the order)
-function workletSettled(node, timeoutMs = 4000) {
-  return new Promise((resolve) => {
-    const prev = node.port.onmessage;
-    const done = () => { clearTimeout(timer); node.port.onmessage = prev; resolve(); };
-    const timer = setTimeout(done, timeoutMs);
-    node.port.onmessage = (e) => { if (e.data && e.data.type === 'pong') done(); };
-    node.port.postMessage({ type: 'ping' });
-  });
-}
-
 export function createAudioEngine(callbacks = {}) {
   const onStatus = typeof callbacks.onStatus === 'function' ? callbacks.onStatus : () => {};
   const onError = typeof callbacks.onError === 'function' ? callbacks.onError : () => {};
@@ -219,7 +208,7 @@ export function createAudioEngine(callbacks = {}) {
   let fileSrc = null;
 
   // Mic state
-  let micStarting = false;
+  let micPending = null; // the open permission request. stopMic() cancels it.
   let micStream = null;
   let micSrcNode = null;
   let micHpfNode = null;
@@ -467,6 +456,10 @@ export function createAudioEngine(callbacks = {}) {
     });
   }
 
+  function sendRoomWeights() {
+    A.fdn.port.postMessage({ type: 'rooms', srcDome: domeWeight(model.src), lisDome: domeWeight(model.lis) });
+  }
+
   function updateDirectAndEarlyReflections() {
     if (!A || !ctx) return;
     const t = ctx.currentTime;
@@ -498,7 +491,7 @@ export function createAudioEngine(callbacks = {}) {
     // Room weights for FDN & early reflection geometry
     const sDome = domeWeight(src);
     const lDome = domeWeight(lis);
-    A.fdn.port.postMessage({ type: 'rooms', srcDome: sDome, lisDome: lDome });
+    sendRoomWeights();
 
     // 7 geometric 1st-order early reflections
     const b = getCaveBounds();
@@ -713,7 +706,8 @@ export function createAudioEngine(callbacks = {}) {
 
   // The cave itself: modal bank (low notes), crossover, FDN (high notes), direct sound and
   // early reflections, summed in caveSum. Used by the live graph and by renderImpulseResponse.
-  function buildCaveCore(c) {
+  // setup: messages that the worklets apply before their first sample, { bank: [...], fdn: [...] }
+  function buildCaveCore(c, setup = { bank: [], fdn: [] }) {
     const fs = c.sampleRate;
     const nodes = {};
 
@@ -727,6 +721,7 @@ export function createAudioEngine(callbacks = {}) {
       outputChannelCount: [1],
       channelCount: 1,
       channelCountMode: 'explicit',
+      processorOptions: { setup: setup.bank },
     });
 
     // Time alignment delay for HF + Direct + Early Reflections matching Lowpass6 + ZOH (~4.72 ms)
@@ -752,6 +747,7 @@ export function createAudioEngine(callbacks = {}) {
       outputChannelCount: [2],
       channelCount: 1,
       channelCountMode: 'explicit',
+      processorOptions: { setup: setup.fdn },
     });
 
     // Direct sound path (above crossover, with smooth LOS diffraction LP & stereo pan)
@@ -842,12 +838,18 @@ export function createAudioEngine(callbacks = {}) {
     let nodes;
     try {
       ctx = oc;
-      nodes = buildCaveCore(oc);
-      A = nodes;
-      applyCrossover();
+      // First collect the settings, then build the worklets with them. A message could arrive after the
+      // rendering has started, and Firefox has no OfflineAudioContext.suspend() to wait for it.
+      const setup = { bank: [], fdn: [] };
+      const collect = (list) => ({ port: { postMessage: (m) => list.push(m) } });
+      A = { bank: collect(setup.bank), fdn: collect(setup.fdn) };
       sendFdnConfig();
       sendModesToWorklet();
       sendGainsToWorklet();
+      sendRoomWeights();
+      nodes = buildCaveCore(oc, setup);
+      A = nodes;
+      applyCrossover();
       updateDirectAndEarlyReflections();
     } finally {
       ctx = live.ctx;
@@ -863,9 +865,6 @@ export function createAudioEngine(callbacks = {}) {
     src.connect(nodes.input);
     src.start(lead);
 
-    // Wait at the first render quantum until both worklets have their settings
-    const settled = Promise.all([workletSettled(nodes.bank), workletSettled(nodes.fdn)]);
-    oc.suspend(128 / fs).then(() => settled).then(() => oc.resume());
     const out = await oc.startRendering();
 
     const t0 = lead + computeModalGroupDelay(fs) + (model.directDelaySec || 0);
@@ -1595,6 +1594,7 @@ export function createAudioEngine(callbacks = {}) {
   // ---- Microphone source ----
 
   function stopMic() {
+    micPending = null;
     if (micSrcNode) { try { micSrcNode.disconnect(); } catch (_) {} micSrcNode = null; }
     if (micHpfNode) { try { micHpfNode.disconnect(); } catch (_) {} micHpfNode = null; }
     if (micTrimNode) { try { micTrimNode.disconnect(); } catch (_) {} micTrimNode = null; }
@@ -1647,9 +1647,10 @@ export function createAudioEngine(callbacks = {}) {
       stopMic();
       return false;
     }
-    if (micStarting) return false;
+    if (micPending) return false;
 
-    micStarting = true;
+    const request = {};
+    micPending = request;
     onError('mic', '');
     resumeIfNeeded();
 
@@ -1665,8 +1666,8 @@ export function createAudioEngine(callbacks = {}) {
         },
       });
 
-      // Guard if user switched mode or audio stopped while permission dialog was open
-      if (!state.ready || !A || !ctx) {
+      // The user switched the source or pressed Stop while the permission dialog was open
+      if (micPending !== request || !state.ready || !A || !ctx) {
         stream.getTracks().forEach((tr) => tr.stop());
         return false;
       }
@@ -1692,6 +1693,7 @@ export function createAudioEngine(callbacks = {}) {
       ensureMeterLoop();
       return true;
     } catch (err) {
+      if (micPending !== request) return false;
       stopMic();
       let msg = err && err.message ? err.message : 'Could not access microphone.';
       if (err && err.name === 'NotAllowedError') msg = 'Microphone permission denied.';
@@ -1700,7 +1702,7 @@ export function createAudioEngine(callbacks = {}) {
       emitState();
       return false;
     } finally {
-      micStarting = false;
+      if (micPending === request) micPending = null;
     }
   }
 
@@ -1710,7 +1712,7 @@ export function createAudioEngine(callbacks = {}) {
     if (state.singing) setSinging(false);
     if (state.toning) setToning(false);
     if (state.filePlaying) stopFile();
-    if (state.micOn) stopMic();
+    stopMic(); // also when it is still waiting for permission
     if (state.sweeping) stopSweep();
   }
 

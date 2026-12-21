@@ -4,6 +4,8 @@ from load import *
 import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
 root=sys.argv[1]; out=sys.argv[2]
 for name in ['sudama','karan-chopar','gopika','vapiyaka-vadathika','visvazopri','sitamari-cave','son-bhandar-01']:
+    if not os.path.isdir(os.path.join(root,name)):
+        print(f"\n== {name}: no scan in {root}, skipped"); continue
     V,F=load(root,name); R,th=orient(V,F); V2=V@R.T
     np.save(os.path.join(root,name,'V_rot.npy'),V2)
     C,n,A=tri(V2,F)

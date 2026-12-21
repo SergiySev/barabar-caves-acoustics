@@ -69,6 +69,18 @@ struct SpeedTests : juce::UnitTest
         }
         expectEquals (cave.getNumSwitches(), 12);
         check (times, 0.20);
+
+        beginTest ("clearing the echo, as at the start of bypass, fits into one block");
+        times.clear();
+        for (int n = 0; n < 40; ++n)
+        {
+            for (int b = 0; b < second / 4; ++b)
+                measure (cave);
+            const auto start = juce::Time::getHighResolutionTicks();
+            cave.reset();
+            times.push_back (1000 * juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - start));
+        }
+        check (times, 0.20);
     }
 };
 static SpeedTests speedTests;
