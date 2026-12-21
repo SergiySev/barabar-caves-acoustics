@@ -12,7 +12,7 @@ body:
     attributes:
       label: Plugin version
       description: In the window of the plugin, or in the name of the zip file.
-      placeholder: "2.1.0"
+      placeholder: "2.1.1"
     validations:
       required: true
   - type: dropdown
