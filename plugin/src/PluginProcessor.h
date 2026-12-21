@@ -44,6 +44,7 @@ public:
 private:
     void sendRequest();                          // from any thread
     void setGainTargets (bool bypassed);
+    void clearCave();                            // no echo, no delayed sound
     void process (juce::AudioBuffer<float>&, bool bypassed);
 
     std::atomic<int> preset { 0 };
@@ -59,6 +60,8 @@ private:
     CutFilters filters;
     SafetyLimiter limiter;
     juce::SmoothedValue<float> dryGain, wetGain;
+    juce::SmoothedValue<float> inputGain;        // into the cave: rises when the cave wakes up, so a running sound makes no click
     bool hasHeardSound = false;                  // since prepareToPlay or reset
+    bool caveSleeps = false;                     // bypassed, and the echo has faded out
     juce::AudioBuffer<float> middleSide, wet;
 };

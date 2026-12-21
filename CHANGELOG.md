@@ -3,6 +3,11 @@
 What changed in the plugin and in the shared echo files. The newest version is first.
 Downloads are on the [Releases page](https://github.com/SergiySev/barabar-caves-acoustics/releases).
 
+## Plugin, next version (not released yet)
+
+- Bypass: after you switch the plugin on again, there is no echo of the sound that played during bypass.
+- A bypassed plugin needs almost no computer power.
+
 ## Echo files (impulse responses) 1.0, 17 December 2026
 
 - The echo of the cave as plain WAV files for any convolution reverb, on any system.

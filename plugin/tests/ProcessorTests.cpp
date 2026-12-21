@@ -535,6 +535,35 @@ struct ProcessorTests : juce::UnitTest
                 }
         }
 
+        beginTest ("after bypass there is no echo of what played during it");
+        {
+            SudamaCaveProcessor p (echoFolder());
+            start (p);
+            play (p, noise (2, 48000));
+            play (p, noise (2, 48000), 512, true);
+            juce::AudioBuffer<float> silence (2, 3 * 48000);
+            silence.clear();
+            const auto out = play (p, silence);
+            expectEquals (out.getMagnitude (0, out.getNumSamples()), 0.0f);
+        }
+
+        beginTest ("after bypass the cave hears a running sound without a click");
+        {
+            // A deep tone runs all the time, and bypass ends at its highest point. A click would put high notes into the echo.
+            SudamaCaveProcessor p (echoFolder());
+            realCave (p);
+            start (p);
+            juce::AudioBuffer<float> deep (2, 48000);
+            for (int c = 0; c < 2; ++c)
+                for (int i = 0; i < 48000; ++i)
+                    deep.setSample (c, i, 0.25f * (float) std::cos (juce::MathConstants<double>::twoPi * 100 * i / 48000));
+            play (p, deep, 512, true);
+            const auto high = highPart (play (p, deep), 0);
+            const auto db = juce::Decibels::gainToDecibels (high.getRMSLevel (0, 4800, 24000), -200.0f);
+            logMessage ("high notes after bypass: " + juce::String (db, 1) + " dB");
+            expectLessThan (db, -70.0f);
+        }
+
         beginTest ("sound before the plugin is prepared passes through");
         {
             SudamaCaveProcessor p (echoFolder());

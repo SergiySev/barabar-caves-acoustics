@@ -136,18 +136,26 @@ void SudamaCaveProcessor::prepareToPlay (double sampleRate, int maxBlock)
 
     dryGain.reset (sampleRate, 0.02);
     wetGain.reset (sampleRate, 0.02);
-    hasHeardSound = false;
+    inputGain.reset (sampleRate, 0.02);
+    inputGain.setCurrentAndTargetValue (1.0f);
+    hasHeardSound = caveSleeps = false;
+}
+
+void SudamaCaveProcessor::clearCave()
+{
+    cave.reset();
+    preDelay.reset();
+    filters.reset();
+    limiter.reset();
 }
 
 void SudamaCaveProcessor::reset()
 {
     // Some music apps call this while a block is still running. JUCE holds this lock for each block.
     const juce::ScopedLock noBlockNow (getCallbackLock());
-    cave.reset();
-    preDelay.reset();
-    filters.reset();
-    limiter.reset();
-    hasHeardSound = false;
+    clearCave();
+    inputGain.setCurrentAndTargetValue (1.0f);
+    hasHeardSound = caveSleeps = false;
 }
 
 void SudamaCaveProcessor::process (juce::AudioBuffer<float>& audio, bool bypassed)
@@ -171,6 +179,23 @@ void SudamaCaveProcessor::process (juce::AudioBuffer<float>& audio, bool bypasse
             hasHeardSound = hasHeardSound || audio.getMagnitude (c, 0, audio.getNumSamples()) > 0.0f;
     }
 
+    // Bypassed, and the echo has faded out: the cave sleeps. It needs no computer power,
+    // and when it wakes up there is no echo of the sound that played in the meantime.
+    const bool sleepNow = bypassed && ! dryGain.isSmoothing() && ! wetGain.isSmoothing();
+    if (sleepNow && ! caveSleeps)
+    {
+        clearCave();
+        inputGain.setCurrentAndTargetValue (0.0f);
+    }
+    caveSleeps = sleepNow;
+    if (caveSleeps)
+    {
+        if (stereoOut && ! stereoIn)
+            audio.copyFrom (1, 0, audio, 0, 0, audio.getNumSamples());
+        return;
+    }
+    inputGain.setTargetValue (1.0f);
+
     for (int pos = 0; pos < audio.getNumSamples();)
     {
         const int n = juce::jmin (audio.getNumSamples() - pos, middleSide.getNumSamples());
@@ -184,8 +209,9 @@ void SudamaCaveProcessor::process (juce::AudioBuffer<float>& audio, bool bypasse
         float* side = middleSide.getWritePointer (1);
         for (int i = 0; i < n; ++i)
         {
-            middle[i] = stereoIn ? 0.5f * (left[i] + right[i]) : left[i];
-            side[i] = stereoIn ? 0.5f * (left[i] - right[i]) : 0.0f;
+            const float gain = inputGain.getNextValue();
+            middle[i] = gain * (stereoIn ? 0.5f * (left[i] + right[i]) : left[i]);
+            side[i] = gain * (stereoIn ? 0.5f * (left[i] - right[i]) : 0.0f);
         }
         preDelay.process (middle, side, n, preDelayMs);
 

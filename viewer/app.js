@@ -1094,6 +1094,14 @@ const audio = createAudioEngine({
   },
 });
 
+// Starting the audio takes a moment. If the user picks another source or presses Stop in this time,
+// the click that waits for the audio no longer counts: requireAudio() then returns false.
+let soundRequest = 0;
+
+function cancelWaitingSound() {
+  soundRequest++;
+}
+
 async function requireAudio() {
   if (!S.meta) return false;
   if (!S.loadedModes || !S.cellmap) {
@@ -1103,6 +1111,7 @@ async function requireAudio() {
   }
   showError('audio', '');
   if (audio.isReady()) return true;
+  const request = soundRequest;
   const ok = await audio.ensureStarted(buildModelState());
   if (ok) {
     // more resonances may have arrived while the audio engine was starting: send the current set again
@@ -1116,7 +1125,7 @@ async function requireAudio() {
     sendPositions();
     wakeSpectrum();
   }
-  return ok;
+  return ok && request === soundRequest;
 }
 
 function sendPositions() {
@@ -1604,6 +1613,7 @@ async function onImpulse(kind) {
 }
 
 function setSoundMode(kind) {
+  cancelWaitingSound();
   $('sound').value = kind;
   for (const k of ['voice', 'tone', 'clap', 'balloon', 'drum', 'sweep', 'file', 'mic']) {
     $('ui-' + k).classList.toggle('hide', kind !== k);
@@ -1974,6 +1984,7 @@ function bindUI() {
   };
   $('stopAll').onclick = () => {
     specHint = '';
+    cancelWaitingSound();
     stopRepeat();
     if (audio.isReady()) audio.stopSources();
     updateSpecInfo();
@@ -1993,10 +2004,17 @@ function bindUI() {
   // Position & Camera
   $('pickSrc').onclick = () => pick('src');
   $('pickLis').onclick = () => pick('lis');
-  $('lisHall').onclick = () => { place('lis', 1.2, 1.5, 2.2); pick('lis'); };
-  $('lisDome').onclick = () => { const d = S.meta.dome; place('lis', d.cx + 1.0, 1.5, d.cz - 0.6); pick('lis'); };
-  $('srcHall').onclick = () => { place('src', -4.0, 1.5, 0.4); pick('src'); };
-  $('srcDome').onclick = () => { const d = S.meta.dome; place('src', d.cx, 1.5, d.cz); pick('src'); };
+  const placeButton = (id, key, position) => {
+    $(id).onclick = () => {
+      if (!S.cellmap) return; // the cave data is still loading
+      place(key, ...position(S.meta.dome));
+      pick(key);
+    };
+  };
+  placeButton('lisHall', 'lis', () => [1.2, 1.5, 2.2]);
+  placeButton('lisDome', 'lis', (d) => [d.cx + 1.0, 1.5, d.cz - 0.6]);
+  placeButton('srcHall', 'src', () => [-4.0, 1.5, 0.4]);
+  placeButton('srcDome', 'src', (d) => [d.cx, 1.5, d.cz]);
 
   $('camOverview').onclick = () => setCameraPreset('overview');
   $('camTop').onclick = () => setCameraPreset('top');
@@ -2128,6 +2146,7 @@ function bindUI() {
       audio.updateTemperature(S.temp, freqs, t60s, S.fmaxLoaded);
     }
     markEchoStale();
+    updateMapLegendUI();
     scheduleMapUpdate(true);
     updateModeTable();
     drawSpectrumFrame(false);
@@ -2192,6 +2211,7 @@ function bindUI() {
         audio.toggleMute();
       }
     } else if (e.key === 'Escape') {
+      cancelWaitingSound();
       stopRepeat();
       if (audio.isReady()) {
         e.preventDefault();
