@@ -47,7 +47,7 @@ This project asks simple questions and answers them with numbers:
 
 ### Install
 
-1. Download **Sudama-Cave-2.1.0-macOS.zip** from the [Releases page](https://github.com/SergiySev/barabar-caves-acoustics/releases) and open it.
+1. Download **Sudama-Cave-2.1.1-macOS.zip** from the [Releases page](https://github.com/SergiySev/barabar-caves-acoustics/releases) and open it.
 2. Close your music app.
 3. In Finder, choose **Go → Go to Folder** and open `~/Library/Audio/Plug-Ins`. Copy the file for your music app.
    If a folder is missing, create it.
