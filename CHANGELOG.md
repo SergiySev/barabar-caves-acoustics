@@ -14,6 +14,7 @@ Downloads are on the [Releases page](https://github.com/SergiySev/barabar-caves-
 - Three positions: hall, round room, doorway. Stereo files, and true-stereo pairs.
 - The same echoes and loudness as the plugin with Decay 100% and Tame 0%.
 - Made with `ir/share.py`. Licence CC BY-NC-SA 4.0, 3D scan by Benjamin Biard.
+- On Zenodo since 22 December 2026, with a DOI for citing: [10.5281/zenodo.25331464](https://doi.org/10.5281/zenodo.25331464).
 
 ## Plugin 2.1.0, 16 December 2026
 

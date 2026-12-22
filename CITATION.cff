@@ -3,7 +3,9 @@ message: "If you use this work, please cite it like this."
 title: "Barabar caves acoustics: sound model, Sudama Cave plugin and impulse responses"
 type: software
 authors:
-  - alias: SergiySev
+  - family-names: Gokieli
+    given-names: Sergo
+    alias: SergiySev
 repository-code: "https://github.com/SergiySev/barabar-caves-acoustics"
 url: "https://sergiysev.github.io/barabar-caves-acoustics/"
 license: MIT
@@ -14,3 +16,14 @@ keywords:
   - impulse response
   - room acoustics
   - reverb plugin
+references:
+  - type: data
+    title: "Sudama Cave: impulse responses (WAV)"
+    authors:
+      - family-names: Gokieli
+        given-names: Sergo
+        alias: SergiySev
+    version: "1.0"
+    date-released: "2026-12-17"
+    doi: 10.5281/zenodo.25331464
+    license: CC-BY-NC-SA-4.0
